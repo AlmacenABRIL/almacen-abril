@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Almacén ABRIL</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+body{font-family:Arial,sans-serif;margin:0;background:#f4f4f4;color:#222}
+header{background:#176b3a;color:#fff;padding:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+header b{font-size:20px}select,input,button{font-size:16px;padding:10px;border-radius:8px;border:1px solid #bbb}
+button{background:#176b3a;color:#fff;border:0;cursor:pointer}button.gris{background:#666}
+#login{max-width:360px;margin:60px auto;background:#fff;padding:24px;border-radius:14px}
+#login input{width:92%;margin:8px 0}#login button{width:100%}
+main{display:grid;grid-template-columns:1fr 340px;gap:14px;padding:14px}
+@media(max-width:800px){main{grid-template-columns:1fr}}
+.card{background:#fff;border-radius:14px;padding:14px}
+#productos{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:10px}
+.prod{border:1px solid #ddd;border-radius:12px;padding:12px;cursor:pointer;background:#fff;text-align:left;color:#222}
+.prod b{display:block;font-size:16px}.precio{color:#176b3a;font-weight:bold;font-size:18px}
+.item{display:flex;justify-content:space-between;align-items:center;margin:10px 0}
+.item button{padding:4px 10px}.total{font-size:26px;font-weight:bold;margin:14px 0}
+.pagos{display:grid;grid-template-columns:1fr 1fr;gap:8px}.pagos button{padding:14px}
+#buscar{width:94%} .oculto{display:none} #msg{padding:0 14px;font-weight:bold}
+</style></head><body>
+<div id="login"><h2>Almacén ABRIL</h2>
+<input id="email" type="email" placeholder="Tu correo">
+<input id="pass" type="password" placeholder="Tu contraseña">
+<button onclick="entrar()">Entrar</button><p id="error"></p></div>
+
+<div id="app" class="oculto">
+<header><b>Almacén ABRIL</b>
+<select id="tienda" onchange="cargar()"><option value="1">Tienda 1</option><option value="2">Tienda 2</option></select>
+<span id="hoy"></span><span style="flex:1"></span>
+<button class="gris" onclick="nuevoProducto()">+ Producto</button>
+<button class="gris" onclick="salir()">Salir</button></header>
+<p id="msg"></p>
+<main>
+<section class="card"><input id="buscar" placeholder="Buscar producto o código..." oninput="dibujar()">
+<div id="productos"></div></section>
+<aside class="card"><h3>Venta actual</h3><div id="carrito">Sin productos</div>
+<div class="total">Total: Bs <span id="total">0.00</span></div>
+<div class="pagos">
+<button onclick="cobrar('efectivo')">Efectivo</button>
+<button onclick="cobrar('qr')">QR</button>
+<button onclick="cobrar('tarjeta')">Tarjeta</button>
+<button onclick="cobrar('fiado')">Fiado</button>
+</div><br><button class="gris" onclick="carrito=[];dibujarCarrito()">Cancelar venta</button>
+</aside></main></div>
+
+<script>
+const sb=supabase.createClient(
+'https://yurgbaterouhjvcnlgvx.supabase.co',
+'sb_publishable_tnx2sFN30kDK7d-on24--g_LfN4cirx');
+let productos=[],stock={},carrito=[],usuario=null;
+const $=id=>document.getElementById(id);
+const tienda=()=>+$('tienda').value;
+
+async function entrar(){
+ const {data,error}=await sb.auth.signInWithPassword({email:$('email').value.trim(),password:$('pass').value});
+ if(error){$('error').textContent='No se pudo entrar: '+error.message;return;}
+ usuario=data.user;mostrar();
+}
+async function salir(){await sb.auth.signOut();location.reload();}
+function mostrar(){$('login').classList.add('oculto');$('app').classList.remove('oculto');cargar();escuchar();}
+sb.auth.getSession().then(({data})=>{if(data.session){usuario=data.session.user;mostrar();}});
+
+async function cargar(){
+ const p=await sb.from('productos').select('*').eq('activo',true).order('nombre');
+ productos=p.data||[];
+ const s=await sb.from('stock').select('*').eq('tienda_id',tienda());
+ stock={};(s.data||[]).forEach(x=>stock[x.producto_id]=+x.cantidad);
+ dibujar();ventasHoy();
+}
+async function ventasHoy(){
+ const ini=new Date();ini.setHours(0,0,0,0);
+ const {data}=await sb.from('ventas').select('total').eq('tienda_id',tienda()).gte('created_at',ini.toISOString());
+ const t=(data||[]).reduce((a,v)=>a+ +v.total,0);
+ $('hoy').textContent='Hoy: Bs '+t.toFixed(2)+' ('+(data||[]).length+' ventas)';
+}
+function dibujar(){
+ const q=$('buscar').value.toLowerCase();
+ $('productos').innerHTML=productos
+ .filter(p=>p.nombre.toLowerCase().includes(q)||(p.codigo||'').includes(q))
+ .map(p=>`<button class="prod" onclick="agregar(${p.id})"><b>${p.nombre}</b>
+ <span class="precio">Bs ${(+p.precio).toFixed(2)}</span><br>Stock: ${stock[p.id]??0}</button>`).join('')
+ ||'No hay productos';
+ dibujarCarrito();
+}
+function agregar(id){
+ const p=productos.find(x=>x.id==id);
+ const it=carrito.find(x=>x.id==id);
+ if(it)it.cantidad++;else carrito.push({...p,cantidad:1});
+ dibujarCarrito();
+}
+function cambiar(id,d){
+ const it=carrito.find(x=>x.id==id);if(!it)return;
+ it.cantidad+=d;if(it.cantidad<=0)carrito=carrito.filter(x=>x.id!=id);
+ dibujarCarrito();
+}
+function dibujarCarrito(){
+ $('carrito').innerHTML=carrito.length?carrito.map(i=>
+ `<div class="item"><span>${i.nombre}<br>Bs ${(+i.precio).toFixed(2)}</span>
+ <span><button onclick="cambiar(${i.id},-1)">-</button> ${i.cantidad}
+ <button onclick="cambiar(${i.id},1)">+</button></span>
+ <b>Bs ${(i.cantidad*i.precio).toFixed(2)}</b></div>`).join(''):'Sin productos';
+ $('total').textContent=carrito.reduce((a,i)=>a+i.cantidad*i.precio,0).toFixed(2);
+}
+async function cobrar(metodo){
+ if(!carrito.length){alert('Agrega un producto primero');return;}
+ let clienteId=null;
+ if(metodo=='fiado'){
+   const nombre=prompt('Nombre del cliente del fiado:');if(!nombre)return;
+   let {data}=await sb.from('clientes').select('*').ilike('nombre',nombre).limit(1);
+   if(data&&data.length)clienteId=data[0].id;
+   else{const r=await sb.from('clientes').insert({nombre}).select().single();clienteId=r.data.id;}
+ }
+ const total=carrito.reduce((a,i)=>a+i.cantidad*i.precio,0);
+ const {data:venta,error}=await sb.from('ventas').insert({
+   tienda_id:tienda(),usuario_id:usuario.id,cliente_id:clienteId,
+   total,metodo_pago:metodo,client_uuid:crypto.randomUUID()
+ }).select().single();
+ if(error){alert('Error: '+error.message);return;}
+ await sb.from('venta_items').insert(carrito.map(i=>({
+   venta_id:venta.id,producto_id:i.id,nombre:i.nombre,
+   cantidad:i.cantidad,precio:i.precio,costo:i.costo})));
+ for(const i of carrito){
+   await sb.from('stock').upsert({tienda_id:tienda(),producto_id:i.id,
+     cantidad:(stock[i.id]??0)-i.cantidad});
+ }
+ carrito=[];$('msg').textContent='Venta cobrada: Bs '+total.toFixed(2)+' ('+metodo+')';
+ cargar();
+}
+async function nuevoProducto(){
+ const nombre=prompt('Nombre del producto:');if(!nombre)return;
+ const precio=parseFloat(prompt('Precio de venta Bs:'));if(!precio)return;
+ const costo=parseFloat(prompt('Costo Bs (0 si no sabes):')||0);
+ const codigo=prompt('Código de barras (deja vacío si no tiene):')||null;
+ const cant=parseFloat(prompt('Stock inicial en esta tienda:')||0);
+ const {data,error}=await sb.from('productos')
+   .insert({nombre,precio,costo,codigo}).select().single();
+ if(error){alert('Error: '+error.message);return;}
+ await sb.from('stock').insert([
+   {tienda_id:1,producto_id:data.id,cantidad:tienda()==1?cant:0},
+   {tienda_id:2,producto_id:data.id,cantidad:tienda()==2?cant:0}]);
+ cargar();
+}
+function escuchar(){
+ sb.channel('cambios')
+  .on('postgres_changes',{event:'*',schema:'public',table:'ventas'},()=>cargar())
+  .on('postgres_changes',{event:'*',schema:'public',table:'stock'},()=>cargar())
+  .on('postgres_changes',{event:'*',schema:'public',table:'productos'},()=>cargar())
+  .subscribe();
+}
+</script></body></html>
