@@ -2224,18 +2224,9 @@ vistaCompras=async function(){
  html+='</div><button class="gris" onclick="cerrarModal()">Cerrar</button>';
  abrirModal(html);
 };
-setInterval(()=>{
- if(document.getElementById('btnCompras'))return;
- const b=document.createElement('button');
- b.id='btnCompras';b.textContent='🧾 Compras';
- b.style.cssText='position:fixed;right:12px;bottom:76px;z-index:999;width:auto;padding:10px 14px;border-radius:24px;background:#6a1b9a;color:#fff';
- b.onclick=vistaCompras;
- document.body.appendChild(b);
-},800);
 </script>
  <script>
 /* ===== Informes: pestañas Ventas / Compras ===== */
-setInterval(()=>{const b=document.getElementById('btnCompras');if(b)b.remove();},500);
 const _tabsInf=activa=>`<p>
 <button class="${activa=='ventas'?'verde':'claro'}" onclick="vistaInformes()">🧾 Ventas</button>
 <button class="${activa=='compras'?'verde':'claro'}" onclick="vistaCompras()">📦 Compras</button></p>`;
