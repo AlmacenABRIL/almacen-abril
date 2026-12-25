@@ -1426,4 +1426,17 @@ confirmarRecepcion=async function(proveedor,efectivo,qr){await _confirmarRecOrig
 st.textContent='#cats{display:none!important}';
 document.head.appendChild(st);catSel='TODAS';})();
 </script>
- </body></html>
+<script>
+/* ===== PARCHE v6.3: Enter funciona aunque estés en el buscador ===== */
+document.addEventListener('keydown',e=>{
+ if(e.key!='Enter'||tab!='vender')return;
+ const foco=document.activeElement;
+ if(foco&&foco.classList&&foco.classList.contains('cant'))return;
+ const cards=[...document.querySelectorAll('#productos .prod')];
+ if(!cards.length||!cards[selIdx])return;
+ e.preventDefault();e.stopPropagation();
+ agregar(+cards[selIdx].dataset.id);
+ if($('buscar')){$('buscar').value='';dibujarProductos();$('buscar').focus();}
+},true);
+</script>
+</body></html>
