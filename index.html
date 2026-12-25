@@ -1725,4 +1725,66 @@ leerFactura=async function(input){const f=input.files[0];if(!f)return;
   $('facturaResultado').innerHTML=html+(n?'':'<p>⚠️ No leyó líneas de productos. Mira abajo lo que leyó.</p>');
  }catch(e){$('facturaResultado').innerHTML='<p>⚠️ No se pudo leer: '+esc(e.message)+'</p>';}};
 </script>
+ <script>
+/* ===== PARCHE v6.17: lector tolerante + foto agrandada ===== */
+leerFactura=async function(input){const f=input.files[0];if(!f)return;
+ $('facturaResultado').innerHTML='<p>Leyendo factura, espera...</p>';
+ try{
+  let fuente=f;
+  try{const img=await createImageBitmap(f);
+   const escala=Math.min(2.5,2400/img.width);
+   const c=document.createElement('canvas');
+   c.width=img.width*escala;c.height=img.height*escala;
+   const ctx=c.getContext('2d');ctx.filter='grayscale(1) contrast(1.4)';
+   ctx.drawImage(img,0,0,c.width,c.height);
+   fuente=await new Promise(res=>c.toBlob(res,'image/jpeg',0.95));
+  }catch(e){}
+  const r=await Tesseract.recognize(fuente,'spa');
+  let lineas=r.data.text.split('\n').map(l=>l.trim()).filter(l=>l);
+  const unidas=[];
+  for(let i=0;i<lineas.length;i++){
+   if(i+1<lineas.length&&/[A-Za-z]{3}/.test(lineas[i])&&!/[\d]+[.,][\d]{2}\s*$/.test(lineas[i])
+    &&/^[\d\s.,|/-]+$/.test(lineas[i+1])){unidas.push(lineas[i]+' '+lineas[i+1]);i++;}
+   else unidas.push(lineas[i]);
+  }
+  lineas=unidas;
+  const alias=JSON.parse(localStorage.getItem('aliasFactura')||'{}');
+  const unidades=JSON.parse(localStorage.getItem('unidadesPaquete')||'{}');
+  let html=`<datalist id="listaProdFac">${productos.map(p=>`<option value="${esc(p.nombre)}">`).join('')}</datalist>`,n=0;
+  const dec=s=>parseFloat(String(s).replace(/\.(?=\d{3}\b)/g,'').replace(',','.'));
+  lineas.forEach((l,i)=>{
+   let nombreFac='',cantPaq=0,precioPaq=0;
+   const embol=l.match(/(\d+)\D+(\d+)\D+([\d]+[.,][\d]{2})\D+([\d]+[.,][\d]{2})\D+(-?[\d]+[.,][\d]{2})\D+([\d]+[.,][\d]{2})\D*$/);
+   const m1=l.match(/([\d.,]+)\s*(?:PAQUETE|PAQUET|UNIDAD|CAJA|BULTO|FARDO)?\s*[x×*]\s*[-—–]?\s*([\d.,]+)/i);
+   if(embol){
+    cantPaq=+embol[1];precioPaq=cantPaq?dec(embol[6])/cantPaq:dec(embol[3]);
+    nombreFac=l.slice(0,l.length-embol[0].length).replace(/[|—–-]+$/,'').trim();
+   }else if(m1){
+    nombreFac=lineas[i-1]||'';cantPaq=dec(m1[1]);if(cantPaq>=100)cantPaq/=100;precioPaq=dec(m1[2]);
+   }else return;
+   if(!cantPaq||!precioPaq||nombreFac.length<3)return;
+   if(/TOTALES|MONTO|DESCUENTO|COBRAR/i.test(nombreFac))return;
+   let sugerido=alias[norm(nombreFac)]||'';
+   if(!sugerido){
+    const palabras=norm(nombreFac).split(/[^a-z0-9.]+/).filter(w=>w.length>2);
+    let mejor=null,pts0=0;
+    productos.forEach(p=>{let pts=0;palabras.forEach(w=>{if(norm(p.nombre).includes(w))pts+=w.length;});
+     if(pts>pts0){pts0=pts;mejor=p;}});
+    if(mejor&&pts0>=6)sugerido=mejor.nombre;}
+   const prodSug=productos.find(p=>p.nombre==sugerido);
+   n++;
+   html+=`<div class="card"><b>${esc(nombreFac)}</b><br>
+   <label>¿A qué producto del sistema corresponde?</label>
+   <input id="facProd${n}" list="listaProdFac" value="${esc(sugerido)}" placeholder="Escribe para buscar..." style="width:100%">
+   <small>${sugerido?'Sugerencia del sistema, cambiala si está mal':'No lo reconoció, elegilo vos'}</small><br>
+   <label>Cajas / paquetes</label><input id="facCant${n}" type="number" step="any" value="${cantPaq}">
+   <label>Unidades por paquete</label><input id="facUnid${n}" type="number" step="any" value="${prodSug&&unidades[prodSug.id]?unidades[prodSug.id]:1}">
+   <label>Precio por paquete Bs</label><input id="facPrec${n}" type="number" step="any" value="${precioPaq.toFixed(2)}">
+   <input type="hidden" id="facNombre${n}" value="${esc(nombreFac)}">
+   <button class="verde" onclick="agregarFacturaSel(${n})">+ Agregar a recepción</button></div>`;
+  });
+  html+=`<details><summary>Ver lo que leyó de la foto</summary><pre style="white-space:pre-wrap">${esc(r.data.text)}</pre></details>`;
+  $('facturaResultado').innerHTML=html+(n?'':'<p>⚠️ No leyó líneas de productos. Mira abajo lo que leyó.</p>');
+ }catch(e){$('facturaResultado').innerHTML='<p>⚠️ No se pudo leer: '+esc(e.message)+'</p>';}};
+</script>
 </body></html>
