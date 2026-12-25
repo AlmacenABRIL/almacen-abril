@@ -77,12 +77,12 @@ async function iniciar(){
  dibujarMenu();cargar();escuchar();
 }
 function tabs(){
- let t=[['inicio','Menú'],['vender','Nueva venta'],['recepcionar','Recepcionar'],['fiados','Fiados'],['envases','Envases'],['caja','Caja']];
+ let t=[['inicio','Menú'],['vender','Nueva venta'],['recepcionar','Recepcionar'],['fiados','Fiados'],['envases','Envases'],['transferencias','Transferencias'],['transferencias','Transferencias'],['caja','Caja']];
  if(esDueno())t.splice(2,0,['informes','Informes'],['productos','Productos']);
  return t;
 }
 function dibujarMenu(){
- $('menu').innerHTML=tabs().map(t=>`<button class="${tab==t[0]?'activo':''}" onclick="ir('${t[0]}')">${t[1]}</button>`).join('');
+ $('menu').innerHTML=(tab==='inicio'?tabs():[['inicio','← Menú']]).map(t=>`<button class="${tab==t[0]?'activo':''}" onclick="ir('${t[0]}')">${t[1]}</button>`).join('');
 }
 function ir(t){tab=t;dibujarMenu();cargar();}
 async function cargar(){
@@ -101,9 +101,9 @@ productos=todos;
  clientes=c.data||[];
  ventasHoy();
  ({inicio:vistaInicio,vender:vistaVender,informes:vistaInformes,productos:vistaProductos,
-   recepcionar:vistaRecepcionar,fiados:vistaFiados,envases:vistaEnvases,caja:vistaCaja}[tab])();
+   recepcionar:vistaRecepcionar,fiados:vistaFiados,envases:vistaEnvases,transferencias:vistaTransferencias,caja:vistaCaja}[tab])();
 }
-async function ventasHoy(){
+let trSel=null;async function vistaTransferencias(){const{data}=await sb.from('transferencias').select('*').order('created_at',{ascending:false}).limit(30);$('vista').innerHTML=`<h2>Transferencias</h2><div class="card"><h3>Producto</h3><label>Desde</label><select id="tr_desde"><option value="1">Tienda 1</option><option value="2">Tienda 2</option></select><label>Hasta</label><select id="tr_hasta"><option value="1">Tienda 1</option><option value="2">Tienda 2</option></select><label>Producto (escanea o escribe)</label><input id="tr_prod" list="tr_lista" placeholder="Codigo de barras o nombre"><datalist id="tr_lista">${productos.map(p=>`<option value="${p.nombre}">`).join('')}</datalist><label>Cantidad</label><input id="tr_cant" type="number" min="1"><button class="primario" onclick="confirmarTransferProd()">Transferir producto</button></div><div class="card"><h3>Plata</h3><label>Monto Bs</label><input id="tr_monto" type="number" min="0" step="0.01"><label>Motivo</label><input id="tr_concepto" placeholder="Ej: para pagar Coca Cola"><button class="primario" onclick="confirmarTransferPlata()">Transferir plata</button></div><div class="card"><h3>Historial</h3>${(data||[]).map(x=>`<div>${new Date(x.created_at).toLocaleString()} - ${x.tipo==='plata'?'Bs '+x.monto:(x.cantidad+' x '+x.nombre)} de T${x.desde} a T${x.hasta} ${x.concepto||''}</div>`).join('')||'Sin movimientos'}</div>`;$('tr_desde').value=tienda();$('tr_hasta').value=tienda()==1?2:1;}async function moverStock(pid,tiendaId,delta){const{data}=await sb.from('stock').select('*').eq('tienda_id',tiendaId).eq('producto_id',pid).maybeSingle();if(data)await sb.from('stock').update({cantidad:+data.cantidad+delta}).eq('tienda_id',tiendaId).eq('producto_id',pid);else await sb.from('stock').insert({tienda_id:tiendaId,producto_id:pid,cantidad:delta});return data?+data.cantidad:0;}async function confirmarTransferProd(){const nom=$('tr_prod').value.trim();const p=productos.find(x=>x.nombre===nom||x.codigo_barras===nom);if(!p)return alert('Producto no encontrado, escanea de nuevo');const cant=+$('tr_cant').value;const desde=+$('tr_desde').value;const hasta=+$('tr_hasta').value;if(!cant||desde===hasta)return alert('Revisa cantidad y tiendas');const{data:s}=await sb.from('stock').select('*').eq('tienda_id',desde).eq('producto_id',p.id).maybeSingle();if(!s||+s.cantidad<cant)return alert('No hay suficiente stock en T'+desde);await moverStock(p.id,desde,-cant);await moverStock(p.id,hasta,cant);await sb.from('transferencias').insert({tipo:'producto',producto_id:p.id,nombre:p.nombre,cantidad:cant,desde:desde,hasta:hasta,usuario_id:perfil.id,concepto:'por '+(perfil.nombre||'')});alert('Transferido: '+cant+' x '+p.nombre+' de T'+desde+' a T'+hasta);cargar();}async function confirmarTransferPlata(){const monto=+$('tr_monto').value;const desde=+$('tr_desde').value;const hasta=+$('tr_hasta').value;const con=$('tr_concepto').value.trim();if(!monto||desde===hasta)return alert('Revisa monto y tiendas');await sb.from('caja_mov').insert([{tienda_id:desde,tipo:'egreso',concepto:'Transferencia a T'+hasta+' '+con,monto:monto,usuario_id:perfil.id},{tienda_id:hasta,tipo:'ingreso',concepto:'Transferencia de T'+desde+' '+con,monto:monto,usuario_id:perfil.id}]);await sb.from('transferencias').insert({tipo:'plata',monto:monto,desde:desde,hasta:hasta,usuario_id:perfil.id,concepto:con+' por '+(perfil.nombre||'')});alert('Plata transferida: Bs '+monto+' de T'+desde+' a T'+hasta);cargar();}async function ventasHoy(){
  const ini=new Date();ini.setHours(0,0,0,0);
  const {data}=await sb.from('ventas').select('total').eq('tienda_id',tienda()).gte('created_at',ini.toISOString());
  $('hoy').textContent='Hoy: '+bs((data||[]).reduce((a,v)=>a+ +v.total,0))+' ('+(data||[]).length+' ventas)';
@@ -271,7 +271,7 @@ let _cobrando=false;async function cobrar(metodo){if(_cobrando)return;_cobrando=
  await sb.from('venta_items').insert(items.map(i=>({venta_id:venta.id,producto_id:i.id,
   nombre:i.nombre,cantidad:i.cantidad,precio:i.precio,costo:i.costo})));
  for(const i of items)await sb.from('stock').upsert({tienda_id:tienda(),producto_id:i.id,
-  cantidad:(stock[i.id]??0)-i.cantidad});
+  cantidad:(stock[i.id]??0)-i.cantidad-(i.otra||0)});if(i.otra){const ot=tienda()==1?2:1;const{data:so}=await sb.from('stock').select("*").eq('tienda_id',ot).eq('producto_id',pid).single();await sb.from('stock').upsert({tienda_id:ot,producto_id:pid,cantidad:(so?.cantidad||0)+i.otra});}
  carrito=[];cerrarModal();
  $('modal').innerHTML=`<div class="modal"><div><h2>✓ Venta cobrada</h2>
  <div class="total">${bs(total)}</div><p>${metodo} - Tienda ${tienda()}</p>
@@ -446,7 +446,7 @@ function vistaRecepcionar(){
  <div id="recResultados"></div>
  <input id="recNombre" placeholder="Nombre (si es nuevo, escríbelo aquí)">
  <select id="recCat">${[...new Set(productos.map(p=>p.categoria||'VARIOS'))].map(c=>`<option>${c}</option>`).join('')}</select>
- <input id="recCantidad" type="number" step="any" placeholder="Cantidad" required>
+ <input id="recCantidad" type="number" step="any" placeholder="Cantidad" required><input id="recOtra" type="number" step="any" placeholder="De esa cantidad, cuantas van a la otra tienda" value="0">
  <input id="recCosto" type="number" step="any" placeholder="Costo por unidad" required>
  <input id="recPrecio" type="number" step="any" placeholder="Precio de venta" required>
  <button>Agregar a la recepción</button></form>
@@ -469,7 +469,7 @@ function agregarRecepcion(e){
  e.preventDefault();
  const nombre=$('recNombre').value.trim();if(!nombre){alert('Pon el nombre');return;}
  recItems.push({producto_id:window._recId,nombre,categoria:$('recCat').value,
-  cantidad:+$('recCantidad').value,costo:+$('recCosto').value,precio_venta:+$('recPrecio').value});
+  cantidad:+$('recCantidad').value,otra:+$('recOtra').value||0,costo:+$('recCosto').value,precio_venta:+$('recPrecio').value});
  window._recId=null;$('recNombre').value='';$('recBuscar').value='';
  dibujarRec();
 }
@@ -512,7 +512,7 @@ async function confirmarRecepcion(){
   await sb.from('recepcion_items').insert({recepcion_id:rec.id,producto_id:pid,nombre:i.nombre,
    cantidad:i.cantidad,costo:i.costo,precio_venta:i.precio_venta});
   const {data:st}=await sb.from('stock').select('*').eq('tienda_id',tienda()).eq('producto_id',pid).single();
-  await sb.from('stock').upsert({tienda_id:tienda(),producto_id:pid,cantidad:(+st?.cantidad||0)+i.cantidad});
+  await sb.from('stock').upsert({tienda_id:tienda(),producto_id:pid,cantidad:(+st?.cantidad||0)+i.cantidad-(i.otra||0)});if(i.otra){const ot=tienda()==1?2:1;const{data:so}=await sb.from('stock').select("*").eq('tienda_id',ot).eq('producto_id',pid).single();await sb.from('stock').upsert({tienda_id:ot,producto_id:pid,cantidad:(so?.cantidad||0)+i.otra});}
  }
  if(efectivo>0)await sb.from('caja_mov').insert({tienda_id:tienda(),usuario_id:usuario.id,
   tipo:'egreso',concepto:'Recepción '+proveedor,monto:efectivo,metodo_pago:'efectivo'});
