@@ -1584,4 +1584,64 @@ setInterval(()=>{
  });
 },800);
 </script>
+ <script>
+/* ===== PARCHE v6.10+v6.11: factura con guion + editar en recepción ===== */
+leerFactura=async function(input){const f=input.files[0];if(!f)return;
+ $('facturaResultado').innerHTML='<p>Leyendo factura, espera...</p>';
+ try{const r=await Tesseract.recognize(f,'spa');
+  const lineas=r.data.text.split('\n').map(l=>l.trim()).filter(l=>l);
+  const alias=JSON.parse(localStorage.getItem('aliasFactura')||'{}');
+  const unidades=JSON.parse(localStorage.getItem('unidadesPaquete')||'{}');
+  let html=`<datalist id="listaProdFac">${productos.map(p=>`<option value="${esc(p.nombre)}">`).join('')}</datalist>`,n=0;
+  lineas.forEach((l,i)=>{
+   const m=l.match(/([\d.,]+)\s*(?:PAQUETE|PAQUET|UNIDAD|CAJA|BULTO|FARDO)?\s*[x×*]\s*[-—–]?\s*([\d.,]+)/i);
+   if(!m)return;
+   const nombreFac=lineas[i-1]||'';
+   let cantPaq=parseFloat(m[1].replace(',','.'));
+   if(cantPaq>=100)cantPaq=cantPaq/100;
+   const precioPaq=parseFloat(m[2].replace(',','.'));
+   let sugerido=alias[norm(nombreFac)]||'';
+   if(!sugerido){
+    const palabras=norm(nombreFac.replace(/^[A-Z0-9-]+\s*-\s*/,'')).split(/\s+/).filter(w=>w.length>2);
+    let mejor=null,pts0=0;
+    productos.forEach(p=>{let pts=0;palabras.forEach(w=>{if(norm(p.nombre).includes(w))pts+=w.length;});
+     if(pts>pts0){pts0=pts;mejor=p;}});
+    if(mejor&&pts0>=6)sugerido=mejor.nombre;}
+   const prodSug=productos.find(p=>p.nombre==sugerido);
+   n++;
+   html+=`<div class="card"><b>${esc(nombreFac)}</b><br>
+   <label>¿A qué producto del sistema corresponde?</label>
+   <input id="facProd${n}" list="listaProdFac" value="${esc(sugerido)}" placeholder="Escribe para buscar..." style="width:100%">
+   <small>${sugerido?'Sugerencia del sistema, cambiala si está mal':'No lo reconoció, elegilo vos'}</small><br>
+   <label>Paquetes</label><input id="facCant${n}" type="number" step="any" value="${cantPaq}">
+   <label>Unidades por paquete</label><input id="facUnid${n}" type="number" step="any" value="${prodSug&&unidades[prodSug.id]?unidades[prodSug.id]:1}">
+   <label>Precio por paquete Bs</label><input id="facPrec${n}" type="number" step="any" value="${precioPaq}">
+   <input type="hidden" id="facNombre${n}" value="${esc(nombreFac)}">
+   <button class="verde" onclick="agregarFacturaSel(${n})">+ Agregar a recepción</button></div>`;
+  });
+  html+=`<details><summary>Ver lo que leyó de la foto</summary><pre style="white-space:pre-wrap">${esc(r.data.text)}</pre></details>`;
+  $('facturaResultado').innerHTML=html+(n?'':'<p>⚠️ No leyó líneas cantidad x precio. Mira abajo lo que leyó.</p>');
+ }catch(e){$('facturaResultado').innerHTML='<p>⚠️ No se pudo leer: '+esc(e.message)+'</p>';}};
+
+/* Editar cantidad, otra tienda, costo y precio en la lista */
+function editarRec(n,campo,valor){recItems[n][campo]=parseFloat(valor)||0;dibujarRec();}
+dibujarRec=function(){
+ if(!$('recLista'))return;
+ const efAntes=$('recEfectivo')?.value,qrAntes=$('recQR')?.value;
+ const total=recItems.reduce((a,i)=>a+i.cantidad*i.costo,0);
+ $('recLista').innerHTML=recItems.map((i,n)=>`<div class="card">
+ <b>${esc(i.nombre)}</b> <span style="float:right"><b>${bs(i.cantidad*i.costo)}</b></span><br>
+ <label>Cantidad</label><input type="number" step="any" value="${i.cantidad}" onchange="editarRec(${n},'cantidad',this.value)">
+ <label>Van a la otra tienda</label><input type="number" step="any" value="${i.otra||0}" onchange="editarRec(${n},'otra',this.value)">
+ <label>Costo por unidad Bs</label><input type="number" step="any" value="${i.costo}" onchange="editarRec(${n},'costo',this.value)">
+ <label>Precio de venta Bs</label><input type="number" step="any" value="${i.precio_venta}" onchange="editarRec(${n},'precio_venta',this.value)">
+ <button class="rojo" onclick="recItems.splice(${n},1);dibujarRec()">Quitar</button></div>`).join('')
+ +(recItems.length?`<div class="total">Total a pagar: ${bs(total)}</div>
+ <p><b>¿Cómo se paga?</b></p>
+ <label>Efectivo Bs</label><input id="recEfectivo" type="number" step="any" value="${efAntes!==undefined&&efAntes!==''?efAntes:total/2}">
+ <label>QR Bs</label><input id="recQR" type="number" step="any" value="${qrAntes!==undefined&&qrAntes!==''?qrAntes:total/2}">
+ <p><small>Lo que falte queda debiendo al proveedor. Si es todo debiendo, pon 0 y 0.</small></p>
+ <button class="verde" onclick="revisarRecepcion()">REVISAR Y CONFIRMAR RECEPCIÓN →</button>`:'');
+};
+</script>
 </body></html>
