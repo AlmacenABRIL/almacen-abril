@@ -1235,4 +1235,189 @@ async function marcarAsistencia(tipo){
   alert(tipo=='ingreso'?'Ingreso registrado':'Salida registrada');vistaEmpleados(window._mesEmp);
  },()=>alert('Activa el GPS para marcar.'),{enableHighAccuracy:true,timeout:10000});}
  </script>
+ <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<script>
+/* ===== PARCHE v6: las 10 modificaciones ===== */
+let descProd=new Set(),descVenta=false,selIdx=0;
+const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+const esExcluido=p=>/leche|pan/.test(norm(p.nombre+' '+(p.categoria||'')));
+const esCigarro=p=>/cigarro|tabaco/.test(norm(p.nombre+' '+(p.categoria||'')));
+const pctDesc=p=>{const m=p.precio>0?(p.precio-(p.costo||0))/p.precio:0;return m>=0.25?0.025:0.02;};
+const precioSuelto=p=>p.precio_suelto||Math.ceil((p.precio/20)*2)/2;
+function descItem(i){return(!i.suelto&&descProd.has(i.id)&&i.cantidad>=6&&!esExcluido(i))?i.cantidad*i.precio*pctDesc(i):0;}
+function baseVenta(){return carrito.filter(i=>!esExcluido(i)&&!esCigarro(i)&&!i.suelto).reduce((a,i)=>a+i.cantidad*i.precio,0);}
+function descVentaBs(){const hayProd=carrito.some(i=>descItem(i)>0);return(descVenta&&!hayProd&&baseVenta()>=300)?baseVenta()*0.01:0;}
+function totalFinal(){return totalCarrito()-carrito.reduce((a,i)=>a+descItem(i),0)-descVentaBs();}
+
+/* 5. Logo fijo arriba a la izquierda */
+(function(){const st=document.createElement('style');
+st.textContent='header .logoImg{order:-1;height:54px;width:auto;max-width:150px}#productos{position:static!important;box-shadow:none!important;background:transparent!important;border:0!important;max-height:none!important;display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}#productos .prod{background:#1c1c2b!important;color:#f2f2f7!important;border:1px solid #33334a!important;border-radius:12px!important}.prod.sel{outline:3px solid #ffb300;outline-offset:2px}.cant{width:70px;text-align:center;padding:8px;font-weight:900}.descBtn{background:#00c853;color:#fff;width:100%;margin:6px 0}.descBtn.activo{background:#33334a;color:#00e676;border:2px solid #00c853}#ticket{display:none;background:#fff;color:#000;padding:20px;max-width:520px;margin:auto}#ticket img{width:180px;display:block;margin:auto}@media print{body>*{display:none!important}#ticket{display:block!important}}';
+document.head.appendChild(st);
+const t=document.createElement('div');t.id='ticket';document.body.appendChild(t);})();
+
+/* 1 y 4. Tarjetas siempre visibles + teclado */
+vistaVender=function(){catSel='TODAS';descProd.clear();descVenta=false;
+ $('vista').innerHTML=`<div class="grid"><section class="card">
+ <input id="buscar" placeholder="Buscar por nombre o código..." oninput="dibujarProductos()" autocomplete="off">
+ <p id="cats">${['TODAS',...new Set(productos.map(p=>p.categoria||'VARIOS'))].map(c=>`<button class="claro" onclick="catSel='${esc(c)}';dibujarProductos()">${esc(c)}</button>`).join(' ')}</p>
+ <p><button class="celeste" onclick="escanear()">Escanear código con cámara</button>
+ <button class="azul" onclick="crearProductoVenta()">+ Producto nuevo</button></p>
+ <div id="productos"></div></section>
+ <aside class="card"><h3>Venta actual</h3><div id="carrito"></div>
+ <div id="descuentos"></div>
+ <div class="total">Total: <span id="total"></span></div>
+ <div class="pagos" id="pagos">
+ <button class="verde" onclick="confirmarVenta('efectivo')">Efectivo</button>
+ <button class="celeste" onclick="confirmarVenta('qr')">QR</button>
+ <button class="morado" onclick="confirmarVenta('tarjeta')">Tarjeta</button>
+ <button class="rosa" onclick="confirmarVenta('fiado')">Fiado</button></div><br>
+ <button class="gris" onclick="carrito=[];descProd.clear();descVenta=false;dibujarCarrito()">Cancelar venta</button></aside></div>`;
+ dibujarProductos();};
+dibujarProductos=function(){const q=norm($('buscar')?.value||'');
+ const lista=productos.filter(p=>(catSel=='TODAS'||(p.categoria||'VARIOS')==catSel)&&(!q||norm(p.nombre).includes(q)||(p.codigo||'').includes(q)));
+ selIdx=0;
+ $('productos').innerHTML=lista.slice(0,300).map((p,n)=>`<div class="prod ${n==0?'sel':''}" data-id="${p.id}" onclick="agregar(${p.id})">
+ <b>${esc(p.nombre)}</b><small>${esc(p.categoria||'VARIOS')} · Stock: ${stock[p.id]??0}</small><br>
+ <span class="precio">${bs(p.precio)}</span>
+ ${esCigarro(p)?`<br><button class="azul" onclick="event.stopPropagation();agregarSuelto(${p.id})">Suelto ${bs(precioSuelto(p))}</button>
+ <button class="gris" onclick="event.stopPropagation();abrirCajetilla(${p.id})">Abrir cajetilla +20</button>`:''}
+ </div>`).join('')||'<p>No existe. Créalo con + Producto nuevo.</p>';
+ dibujarCarrito();};
+document.addEventListener('keydown',e=>{
+ if(tab!='vender'||!$('productos'))return;
+ const cards=[...document.querySelectorAll('#productos .prod')];if(!cards.length)return;
+ const cols=Math.max(1,Math.round($('productos').offsetWidth/170));
+ if(e.key=='ArrowRight')selIdx=Math.min(cards.length-1,selIdx+1);
+ else if(e.key=='ArrowLeft')selIdx=Math.max(0,selIdx-1);
+ else if(e.key=='ArrowDown')selIdx=Math.min(cards.length-1,selIdx+cols);
+ else if(e.key=='ArrowUp')selIdx=Math.max(0,selIdx-cols);
+ else if(e.key=='Enter'&&document.activeElement.id!='buscar'){agregar(+cards[selIdx].dataset.id);return;}
+ else return;
+ e.preventDefault();cards.forEach((c,n)=>c.classList.toggle('sel',n==selIdx));
+ cards[selIdx].scrollIntoView({block:'nearest'});});
+
+/* 7. Cigarro suelto: stock en 0 igual vende */
+function sueltosKey(id){return 'sueltos_'+tienda()+'_'+id;}
+function agregarSuelto(id){const p=productos.find(x=>x.id==id);
+ const it=carrito.find(x=>x.id=='s'+id);
+ if(it)it.cantidad++;else carrito.push({...p,id:'s'+id,producto_id:id,nombre:p.nombre+' (suelto)',precio:precioSuelto(p),cantidad:1,suelto:true});
+ dibujarCarrito();}
+async function abrirCajetilla(id){const p=productos.find(x=>x.id==id);
+ localStorage.setItem(sueltosKey(id),(+localStorage.getItem(sueltosKey(id))||0)+20);
+ await moverStock(id,tienda(),-1);stock[id]=(stock[id]??0)-1;
+ aviso('✓ CAJETILLA ABIERTA',p.nombre+': +20 sueltos. Sueltos ahora: '+localStorage.getItem(sueltosKey(id)),()=>dibujarProductos());}
+
+/* 2, 3 y 8. Cantidad editable y descuentos opcionales */
+function ponerCant(id,v){const it=carrito.find(x=>x.id==id);if(!it)return;
+ it.cantidad=parseFloat(v)||0;if(it.cantidad<=0)carrito=carrito.filter(x=>x.id!=id);dibujarCarrito();}
+dibujarCarrito=function(){if(!$('carrito'))return;
+ $('carrito').innerHTML=carrito.length?carrito.map(i=>
+ `<div class="item"><span>${esc(i.nombre)}<br>${bs(i.precio)}</span>
+ <span><button class="gris" onclick="cambiar('${i.id}',-1)">-</button>
+ <input class="cant" type="number" min="0" step="any" value="${i.cantidad}" onchange="ponerCant('${i.id}',this.value)">
+ <button class="gris" onclick="cambiar('${i.id}',1)">+</button></span>
+ <b>${bs(i.cantidad*i.precio-descItem(i))}</b>
+ ${!i.suelto&&i.cantidad>=6&&!esExcluido(i)?`<button class="descBtn ${descProd.has(i.id)?'activo':''}" onclick="descProd.has(${i.id})?descProd.delete(${i.id}):descProd.add(${i.id});dibujarCarrito()">${descProd.has(i.id)?'✓ DESCUENTO APLICADO':'DESCUENTO '+(pctDesc(i)*100)+'%'} (${bs(i.cantidad*i.precio*pctDesc(i))})</button>`:''}
+ </div>`).join(''):'Sin productos';
+ const hayProd=carrito.some(i=>descItem(i)>0);
+ $('descuentos').innerHTML=(baseVenta()>=300&&!hayProd)
+  ?`<button class="descBtn ${descVenta?'activo':''}" onclick="descVenta=!descVenta;dibujarCarrito()">${descVenta?'✓ DESCUENTO VENTA APLICADO':'DESCUENTO VENTA 1%'} (${bs(baseVenta()*0.01)})</button>`:'';
+ $('total').textContent=bs(totalFinal());
+ if($('pagos'))$('pagos').style.display=carrito.length?'grid':'none';};
+cambiar=function(id,d){const it=carrito.find(x=>x.id==id);if(!it)return;
+ it.cantidad+=d;if(it.cantidad<=0)carrito=carrito.filter(x=>x.id!=id);dibujarCarrito();};
+
+/* Cobro con descuento aplicado + 6. ticket y WhatsApp */
+const _confirmarVentaOrig=confirmarVenta;
+confirmarVenta=function(metodo){if(!carrito.length)return aviso('⚠️ Carrito vacío','Agrega un producto primero.');
+ _confirmarVentaOrig(metodo);
+ const tot=document.querySelector('#modal .total');if(tot)tot.textContent='Total: '+bs(totalFinal());};
+cobrar=async function(metodo,forzar){
+ let clienteId=null;
+ if(metodo=='fiado'){clienteId=+$('clienteFiado').value;
+  if(!clienteId)return aviso('⚠️ Elige cliente','Si no está, lo tiene que crear el dueño.');
+  const c=clientes.find(x=>x.id==clienteId);
+  if(bloqueado(c))return aviso('⛔ Cliente dado de baja','A '+c.nombre+' ya no se le fía.');
+  const deuda=await deudaCliente(clienteId);
+  if(+c.limite>0&&deuda+totalFinal()>+c.limite)return aviso('⛔ BLOQUEADO',c.nombre+' debe '+bs(deuda)+' y su tope es '+bs(c.limite));}
+ const total=totalFinal(),items=carrito.map(i=>({...i,precioFinal:i.precio-(descItem(i)/(i.cantidad||1))-(descVentaBs()&&baseVenta()?descVentaBs()*(i.cantidad*i.precio/baseVenta())/(i.cantidad||1):0)}));
+ const {data:venta,error}=await sb.from('ventas').insert({tienda_id:tienda(),usuario_id:usuario.id,cliente_id:clienteId,total,metodo_pago:metodo,client_uuid:crypto.randomUUID()}).select().single();
+ if(error)return aviso('⚠️ Error',error.message);
+ await sb.from('venta_items').insert(items.map(i=>({venta_id:venta.id,producto_id:i.suelto?i.producto_id:i.id,nombre:i.nombre,cantidad:i.cantidad,precio:i.precioFinal,costo:i.costo})));
+ for(const i of items){
+  if(i.suelto)localStorage.setItem(sueltosKey(i.producto_id),(+localStorage.getItem(sueltosKey(i.producto_id))||0)-i.cantidad);
+  else await sb.from('stock').upsert({tienda_id:tienda(),producto_id:i.id,cantidad:(stock[i.id]??0)-i.cantidad});}
+ window._ultimaVenta={items,total,metodo,fecha:new Date()};
+ carrito=[];descProd.clear();descVenta=false;
+ $('modal').innerHTML=`<div class="modal"><div>
+ <div class="exito">✓ VENTA COBRADA</div><div class="total" style="text-align:center">${bs(total)}</div>
+ <button class="azul" onclick="imprimirTicket()">🖨 Imprimir ticket</button>
+ <button class="verde" onclick="ticketWhatsApp()">WhatsApp al cliente</button>
+ <button class="verde" onclick="cerrarModal();ir('inicio')">Volver al menú</button>
+ <button class="azul" onclick="cerrarModal();ir('vender')">Nueva venta</button></div></div>`;
+ cargar();};
+function textoTicket(){const v=window._ultimaVenta;if(!v)return'';
+ return '*ABRIL MICROMERCADO*\n'+v.fecha.toLocaleString()+'\n'
+ +v.items.map(i=>i.nombre+' x'+i.cantidad+' = '+bs(i.cantidad*i.precioFinal)).join('\n')
+ +'\n*Total: '+bs(v.total)+'* ('+v.metodo+')';}
+function imprimirTicket(){const v=window._ultimaVenta;if(!v)return;
+ const logo=localStorage.getItem('logoAbril');
+ $('ticket').innerHTML=(logo?`<img src="${logo}">`:'<h2 style="text-align:center">ABRIL MICROMERCADO</h2>')
+ +`<p style="text-align:center">${v.fecha.toLocaleString()} · Tienda ${tienda()}</p><table style="width:100%">`
+ +v.items.map(i=>`<tr><td>${esc(i.nombre)} x${i.cantidad}</td><td>${bs(i.cantidad*i.precioFinal)}</td></tr>`).join('')
+ +`</table><h3>Total: ${bs(v.total)} (${v.metodo})</h3><p>Gracias por su compra</p>`;
+ window.print();}
+function ticketWhatsApp(){const num=(prompt('WhatsApp del cliente (8 dígitos):')||'').replace(/\D/g,'');
+ window.open('https://wa.me/'+(num?(num.length==8?'591'+num:num):'')+'?text='+encodeURIComponent(textoTicket()),'_blank');}
+
+/* 9 y 10. Recepción: docena de 13, descuento proveedor y foto de factura */
+const _vistaRecOrig=vistaRecepcionar;
+vistaRecepcionar=function(){_vistaRecOrig();
+ const div=document.createElement('div');div.className='card';
+ div.innerHTML=`<h3>📷 Factura con foto</h3>
+ <input type="file" accept="image/*" capture="environment" onchange="leerFactura(this)">
+ <div id="facturaResultado"></div>
+ <h3>Docena de 13 / unidades gratis</h3>
+ <label>Total pagado Bs</label><input id="docTotal" type="number" step="any">
+ <label>Unidades que te dejan</label><input id="docCant" type="number" step="any">
+ <button class="azul" onclick="aplicarDocena()">Calcular costo por unidad</button>
+ <h3>Descuento del proveedor (del total)</h3>
+ <label>Cuánto cobraron en la factura Bs</label><input id="recCobrado" type="number" step="any">
+ <p><small>El sistema compara con cuánto debería ser. La diferencia queda como descuento a favor, sin tocar precios de compra.</small></p>`;
+ $('vista').prepend(div);};
+function aplicarDocena(){const t=+$('docTotal').value,c=+$('docCant').value;
+ if(!t||!c)return aviso('⚠️ Faltan datos','Pon total pagado y unidades que te dejan.');
+ $('recCantidad').value=c;$('recCosto').value=(t/c).toFixed(2);
+ aviso('✓ COSTO CALCULADO',bs(t)+' / '+c+' = '+bs(t/c)+' por unidad. Ya quedó puesto en el formulario.');}
+async function leerFactura(input){const f=input.files[0];if(!f)return;
+ $('facturaResultado').innerHTML='<p>Leyendo factura, espera...</p>';
+ try{const r=await Tesseract.recognize(f,'spa');
+  const lineas=r.data.text.split('\n').filter(l=>l.trim());
+  let html='<h4>Lo que leyó, revisa antes de confirmar:</h4>',cambios=[];
+  lineas.forEach(l=>{const p=productos.find(x=>norm(l).includes(norm(x.nombre).slice(0,12)));
+   const nums=(l.match(/\d+[.,]\d{2}/g)||[]).map(n=>parseFloat(n.replace(',','.')));
+   if(p&&nums.length){const nuevo=nums[nums.length-1];
+    if(Math.abs(nuevo-p.costo)>0.001){cambios.push({id:p.id,nombre:p.nombre,viejo:p.costo,nuevo});
+     html+=`<div class="item"><span>${esc(p.nombre)}: recibías a ${bs(p.costo)}, ahora ${bs(nuevo)}</span>
+     <button class="verde" onclick="confirmarPrecioFactura(${p.id},${nuevo})">¿Confirmas?</button></div>`;}
+    else html+=`<div class="item"><span>${esc(p.nombre)}</span><b>✓ coincide ${bs(p.costo)}</b></div>`;}});
+  $('facturaResultado').innerHTML=html+(cambios.length?'':'<p>✓ Todo coincide, o no reconoció productos. Revisa la foto.</p>');
+ }catch(e){$('facturaResultado').innerHTML='<p>⚠️ No se pudo leer: '+esc(e.message)+'</p>';}}
+async function confirmarPrecioFactura(id,nuevo){const p=productos.find(x=>x.id==id);
+ await sb.from('productos').update({costo:nuevo}).eq('id',id);
+ await sb.from('cambios_precio').insert({producto_id:id,usuario_id:usuario.id,tienda_id:tienda(),precio_anterior:p.precio,precio_nuevo:p.precio,costo_anterior:p.costo,costo_nuevo:nuevo});
+ p.costo=nuevo;aviso('✓ PRECIO ACTUALIZADO',p.nombre+' ahora cuesta '+bs(nuevo));}
+const _revisarRecOrig=revisarRecepcion;
+revisarRecepcion=function(){const cobrado=+$('recCobrado')?.value||0;
+ const deberia=recItems.reduce((a,i)=>a+i.cantidad*i.costo,0);
+ window._descProveedor=cobrado>0?Math.max(0,deberia-cobrado):0;
+ _revisarRecOrig();
+ if(window._descProveedor>0){const d=document.querySelector('#modal .modal > div');
+  if(d)d.insertAdjacentHTML('beforeend',`<p><b>Debería ser ${bs(deberia)}, cobraron ${bs(cobrado)}<br>
+  <span style="color:#00e676">Descuento a favor: ${bs(window._descProveedor)}</span></b></p>`);}};
+const _confirmarRecOrig=confirmarRecepcion;
+confirmarRecepcion=async function(proveedor,efectivo,qr){await _confirmarRecOrig(proveedor,efectivo,qr);
+ if(window._descProveedor>0){await sb.from('caja_mov').insert({tienda_id:tienda(),usuario_id:usuario.id,tipo:'ingreso',concepto:'Descuento proveedor '+proveedor,monto:window._descProveedor});
+  window._descProveedor=0;}};
+</script>
  </body></html>
