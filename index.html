@@ -2038,4 +2038,50 @@ crearProductoIA=function(n,costoUnid){
  _agregarFacturaSelOrig2(n);
 };
 </script>
+ <script>
+/* ===== PARCHE v6.27: ofrecer codigo de barras a TODOS ===== */
+const _agregarV626=agregarFacturaSel;
+let _saltarBarras={};
+agregarFacturaSel=function(n){
+ const nombre=$('facProd'+n)?.value.trim();
+ const p=productos.find(x=>x.nombre==nombre);
+ const tieneBarras=p&&[p.codigo_barras,p.codigoBarras,p.barras,p.codigo].some(v=>v&&String(v).trim());
+ if(p&&!tieneBarras&&!_saltarBarras[nombre]&&!$('formBarras'+n)){
+  const btn=document.querySelector(`button[onclick="agregarFacturaSel(${n})"]`);
+  const d=document.createElement('div');d.id='formBarras'+n;
+  d.innerHTML=`<div class="card" style="border:2px solid #2196f3">
+  <b>🏷️ ${esc(nombre)} no tiene código de barras</b>
+  <p>¿Quieres registrarlo ahora? Escanea la botella:</p>
+  <input id="barrasExistente${n}" type="text" inputmode="numeric" placeholder="Escanea o escribe el código" style="width:100%">
+  <div id="errorBarras${n}"></div>
+  <button class="verde" onclick="guardarBarrasIA(${n})">GUARDAR CÓDIGO Y AGREGAR</button>
+  <button class="gris" onclick="saltarBarrasIA(${n})">Ahora no, agregar sin código</button>
+  </div>`;
+  btn.parentNode.appendChild(d);
+  $('barrasExistente'+n).focus();
+  return;
+ }
+ _agregarV626(n);
+};
+guardarBarrasIA=function(n){
+ const nombre=$('facProd'+n)?.value.trim();
+ const barras=($('barrasExistente'+n)?.value||'').trim();
+ const err=$('errorBarras'+n);
+ if(!barras){err.innerHTML='<p style="color:red">⚠️ Escanea o escribe el código, o toca "Ahora no"</p>';return;}
+ if(productos.some(p=>p.nombre!=nombre&&[p.codigo_barras,p.codigoBarras,p.barras,p.codigo].map(String).includes(barras))){
+  err.innerHTML='<p style="color:red">⚠️ Ese código ya lo tiene otro producto</p>';return;}
+ const p=productos.find(x=>x.nombre==nombre);
+ if(p){p.codigo_barras=barras;p.codigoBarras=barras;p.barras=barras;p.codigo=barras;
+  localStorage.setItem('productos',JSON.stringify(productos));
+  if(typeof guardarDatos=='function')guardarDatos();}
+ $('formBarras'+n).remove();
+ _agregarV626(n);
+};
+saltarBarrasIA=function(n){
+ const nombre=$('facProd'+n)?.value.trim();
+ _saltarBarras[nombre]=true;
+ $('formBarras'+n).remove();
+ _agregarV626(n);
+};
+</script>
 </body></html>
