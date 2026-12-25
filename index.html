@@ -1,35 +1,43 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Almacén ABRIL</title>
+<title>Almacén ABRIL v3</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <style>
 body{font-family:Arial,sans-serif;margin:0;background:#eef2f8;color:#17233b}
 header{background:#0b2a5b;color:#fff;padding:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-header b{font-size:20px}select,input,button{font-size:16px;padding:10px;border-radius:8px;border:1px solid #aebbd2}
-button{background:#0b2a5b;color:#fff;border:0;cursor:pointer}button.gris{background:#5b6b85}
-button.claro{background:#dbe7fb;color:#0b2a5b}
+header b{font-size:20px}select,input,button{font-size:16px;padding:12px;border-radius:10px;border:1px solid #aebbd2}
+button{background:#0b2a5b;color:#fff;border:0;cursor:pointer;min-height:56px}
+button.gris{background:#5b6b85}button.claro{background:#dbe7fb;color:#0b2a5b}
 nav{display:flex;gap:8px;padding:10px 14px;flex-wrap:wrap;background:#fff}
-nav button{background:#dbe7fb;color:#0b2a5b}nav button.activo{background:#0b2a5b;color:#fff}
+nav button{background:#dbe7fb;color:#0b2a5b;flex:1;min-width:130px}
+nav button.activo{background:#0b2a5b;color:#fff}
 #login{max-width:360px;margin:60px auto;background:#fff;padding:24px;border-radius:14px}
 #login input{width:92%;margin:8px 0}#login button{width:100%}
 main{padding:14px}.grid{display:grid;grid-template-columns:1fr 340px;gap:14px}
 @media(max-width:800px){.grid{grid-template-columns:1fr}}
 .card{background:#fff;border-radius:14px;padding:14px;margin-bottom:14px}
-#productos{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:10px}
-.prod{border:1px solid #d5deee;border-radius:12px;padding:12px;cursor:pointer;background:#fff;text-align:left;color:#17233b}
-.prod b{display:block}.precio{color:#0b2a5b;font-weight:bold;font-size:18px}
+.menuPrincipal{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.menuPrincipal button{height:110px;font-size:24px;font-weight:bold}
+#productos{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;margin-top:10px}
+.prod{border:1px solid #d5deee;border-radius:12px;padding:14px;cursor:pointer;background:#fff;text-align:left;color:#17233b;min-height:96px}
+.prod b{display:block;font-size:17px}.prod small{color:#5b6b85}
+.precio{color:#0b2a5b;font-weight:bold;font-size:19px}
+.cats{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.cats button{background:#dbe7fb;color:#0b2a5b;min-height:48px}
+.cats button.activo{background:#0b2a5b;color:#fff}
 .item{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:10px 0;border-bottom:1px solid #eee;padding-bottom:8px}
-.item button{padding:4px 10px}.total{font-size:26px;font-weight:bold;margin:14px 0}
-.pagos{display:grid;grid-template-columns:1fr 1fr;gap:8px}.pagos button{padding:14px}
+.item button{padding:4px 12px;min-height:40px}.total{font-size:26px;font-weight:bold;margin:14px 0}
+.pagos{display:grid;grid-template-columns:1fr 1fr;gap:8px}.pagos button{padding:16px;font-size:18px}
 #buscar{width:94%}.oculto{display:none}#msg{padding:0 14px;font-weight:bold;color:#0b2a5b}
 table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px solid #e3e9f4;text-align:left}
-.modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px}
-.modal>div{background:#fff;border-radius:16px;padding:22px;max-width:420px;width:100%}
-.modal input{width:92%;margin:8px 0}.modal button{width:100%;padding:14px;margin-top:8px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px;z-index:9}
+.modal>div{background:#fff;border-radius:16px;padding:22px;max-width:440px;width:100%;max-height:92vh;overflow:auto}
+.modal input,.modal select{width:92%;margin:8px 0}.modal button{width:100%;padding:14px;margin-top:8px}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
 .kpi{background:#0b2a5b;color:#fff;border-radius:12px;padding:16px}.kpi b{font-size:24px;display:block}
-form input,form select{margin:4px}
+form input,form select{margin:4px}video{width:100%;border-radius:12px}
 </style></head><body>
 <div id="login"><h2>Almacén ABRIL</h2>
 <input id="email" type="email" placeholder="Tu correo">
@@ -47,9 +55,10 @@ form input,form select{margin:4px}
 <script>
 const sb=supabase.createClient('https://yurgbaterouhjvcnlgvx.supabase.co',
 'sb_publishable_tnx2sFN30kDK7d-on24--g_LfN4cirx');
-let productos=[],stock={},carrito=[],usuario=null,perfil=null,tab='vender',recItems=[];
+let productos=[],stock={},carrito=[],usuario=null,perfil=null,tab='inicio',recItems=[],catSel='TODAS',clientes=[];
 const $=id=>document.getElementById(id), tienda=()=>+$('tienda').value;
-const bs=n=>'Bs '+(+n||0).toFixed(2), esc=s=>String(s??'').replace(/</g,'&lt;');
+const bs=n=>'Bs '+(+n||0).toFixed(2), esc=s=>String(s??'').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+const esDueno=()=>perfil&&perfil.rol=='dueno';
 
 async function entrar(){
  const {data,error}=await sb.auth.signInWithPassword({email:$('email').value.trim(),password:$('pass').value});
@@ -63,14 +72,17 @@ async function iniciar(){
  const {data}=await sb.from('perfiles').select('*').eq('id',usuario.id).single();
  perfil=data||{nombre:'Usuario',rol:'cajero',tienda_id:1};
  if(perfil.rol=='cajero'&&perfil.tienda_id){$('tienda').value=perfil.tienda_id;$('tienda').disabled=true;}
- $('quien').textContent=perfil.nombre+' ('+(perfil.rol=='dueno'?'Dueño':'Vendedor')+')';
+ $('quien').textContent=perfil.nombre+' ('+(esDueno()?'Dueño':'Vendedor')+')';
  $('login').classList.add('oculto');$('app').classList.remove('oculto');
  dibujarMenu();cargar();escuchar();
 }
+function tabs(){
+ let t=[['inicio','Menú'],['vender','Nueva venta'],['recepcionar','Recepcionar'],['fiados','Fiados'],['envases','Envases'],['caja','Caja']];
+ if(esDueno())t.splice(2,0,['informes','Informes'],['productos','Productos']);
+ return t;
+}
 function dibujarMenu(){
- let tabs=[['vender','Vender'],['recepcionar','Recepcionar productos'],['fiados','Fiados'],['envases','Envases'],['caja','Caja']];
- if(perfil.rol=='dueno')tabs.splice(1,0,['informes','Informes'],['productos','Productos']);
- $('menu').innerHTML=tabs.map(t=>`<button class="${tab==t[0]?'activo':''}" onclick="ir('${t[0]}')">${t[1]}</button>`).join('');
+ $('menu').innerHTML=tabs().map(t=>`<button class="${tab==t[0]?'activo':''}" onclick="ir('${t[0]}')">${t[1]}</button>`).join('');
 }
 function ir(t){tab=t;dibujarMenu();cargar();}
 async function cargar(){
@@ -78,8 +90,10 @@ async function cargar(){
  productos=p.data||[];
  const s=await sb.from('stock').select('*').eq('tienda_id',tienda());
  stock={};(s.data||[]).forEach(x=>stock[x.producto_id]=+x.cantidad);
+ const c=await sb.from('clientes').select('*').order('nombre');
+ clientes=c.data||[];
  ventasHoy();
- ({vender:vistaVender,informes:vistaInformes,productos:vistaProductos,
+ ({inicio:vistaInicio,vender:vistaVender,informes:vistaInformes,productos:vistaProductos,
    recepcionar:vistaRecepcionar,fiados:vistaFiados,envases:vistaEnvases,caja:vistaCaja}[tab])();
 }
 async function ventasHoy(){
@@ -87,11 +101,20 @@ async function ventasHoy(){
  const {data}=await sb.from('ventas').select('total').eq('tienda_id',tienda()).gte('created_at',ini.toISOString());
  $('hoy').textContent='Hoy: '+bs((data||[]).reduce((a,v)=>a+ +v.total,0))+' ('+(data||[]).length+' ventas)';
 }
+function vistaInicio(){
+ $('vista').innerHTML=`<div class="menuPrincipal">
+ ${tabs().filter(t=>t[0]!='inicio').map(t=>`<button onclick="ir('${t[0]}')">${t[1]}</button>`).join('')}
+ </div>`;
+}
 
-/* VENDER */
+/* VENDER: sin stock visible, sin aviso de poco stock, nunca bloquea por stock */
 function vistaVender(){
+ const cats=['TODAS',...new Set(productos.map(p=>p.categoria||'VARIOS'))];
  $('vista').innerHTML=`<div class="grid">
- <section class="card"><input id="buscar" placeholder="Buscar producto o código..." oninput="dibujarProductos()">
+ <section class="card"><input id="buscar" placeholder="Buscar por nombre o código..." oninput="dibujarProductos()">
+ <div class="cats">${cats.map(c=>`<button class="${catSel==c?'activo':''}" onclick="catSel='${c}';vistaVender()">${c}</button>`).join('')}</div>
+ <p><button class="claro" onclick="escanear()">Escanear código con cámara</button>
+ <button class="claro" onclick="crearProductoVenta()">+ Producto nuevo</button></p>
  <div id="productos"></div></section>
  <aside class="card"><h3>Venta actual</h3><div id="carrito"></div>
  <div class="total">Total: <span id="total"></span></div>
@@ -106,10 +129,13 @@ function vistaVender(){
 }
 function dibujarProductos(){
  const q=($('buscar')?.value||'').toLowerCase();
- $('productos').innerHTML=productos
- .filter(p=>p.nombre.toLowerCase().includes(q)||(p.codigo||'').includes(q))
- .map(p=>`<button class="prod" onclick="agregar(${p.id})"><b>${esc(p.nombre)}</b>
- <span class="precio">${bs(p.precio)}</span><br>Stock: ${stock[p.id]??0}</button>`).join('')||'No hay productos';
+ const lista=productos.filter(p=>(catSel=='TODAS'||(p.categoria||'VARIOS')==catSel)
+  &&(p.nombre.toLowerCase().includes(q)||(p.codigo||'').includes(q)));
+ $('productos').innerHTML=lista.slice(0,300).map(p=>`<button class="prod" onclick="agregar(${p.id})">
+ <b>${esc(p.nombre)}</b><small>${esc(p.categoria||'VARIOS')}</small><br>
+ <span class="precio">${bs(p.precio)}</span></button>`).join('')
+ +(lista.length>300?'<p>Busca por nombre para ver más...</p>':'')
+ ||'<p>No existe. Créalo con + Producto nuevo y sigue vendiendo.</p>';
  dibujarCarrito();
 }
 function agregar(id){const p=productos.find(x=>x.id==id),it=carrito.find(x=>x.id==id);
@@ -126,15 +152,94 @@ function dibujarCarrito(){
  $('total').textContent=bs(totalCarrito());
 }
 function cerrarModal(){$('modal').innerHTML='';}
+
+/* Crear producto al instante, vendiendo o recepcionando */
+async function crearProducto(nombre,categoria,costo,precio,codigo){
+ const {data,error}=await sb.from('productos')
+  .insert({nombre,categoria:categoria||'VARIOS',costo,precio,codigo:codigo||null}).select().single();
+ if(error){alert('Error: '+error.message);return null;}
+ await sb.from('stock').insert([{tienda_id:1,producto_id:data.id,cantidad:0},
+  {tienda_id:2,producto_id:data.id,cantidad:0}]);
+ productos.push(data);productos.sort((a,b)=>a.nombre.localeCompare(b.nombre));
+ return data;
+}
+function formNuevoProducto(codigo,alCrear){
+ const cats=[...new Set(productos.map(p=>p.categoria||'VARIOS'))];
+ $('modal').innerHTML=`<div class="modal"><div><h2>Producto nuevo</h2>
+ <input id="npNombre" placeholder="Nombre">
+ <select id="npCat">${cats.map(c=>`<option>${c}</option>`).join('')}</select>
+ <input id="npCosto" type="number" step="any" placeholder="Costo Bs">
+ <input id="npPrecio" type="number" step="any" placeholder="Precio de venta Bs">
+ <input id="npCodigo" placeholder="Código de barras" value="${esc(codigo||'')}">
+ <button id="npGuardar">GUARDAR Y SEGUIR</button>
+ <button class="gris" onclick="cerrarModal()">Volver</button></div></div>`;
+ $('npGuardar').onclick=async()=>{
+  const nombre=$('npNombre').value.trim(),costo=+$('npCosto').value,precio=+$('npPrecio').value;
+  if(!nombre||!precio){alert('Pon nombre y precio de venta');return;}
+  const p=await crearProducto(nombre,$('npCat').value,costo,precio,$('npCodigo').value.trim());
+  if(p){cerrarModal();alCrear(p);}
+ };
+}
+function crearProductoVenta(){formNuevoProducto('',p=>{agregar(p.id);dibujarProductos();});}
+
+/* Escáner: si el código no existe, asignarlo a uno existente o crear nuevo */
+async function escanear(){
+ if(!('BarcodeDetector' in window)){alert('Este celular no soporta escáner en el navegador. Escribe el código en el buscador.');return;}
+ $('modal').innerHTML=`<div class="modal"><div><h2>Apunta al código</h2>
+ <video id="cam" autoplay playsinline></video>
+ <button class="gris" onclick="cerrarCamara()">Cancelar</button></div></div>`;
+ try{
+  window._stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+  $('cam').srcObject=window._stream;
+  const det=new BarcodeDetector();
+  window._scan=setInterval(async()=>{
+   if(!$('cam')){clearInterval(window._scan);return;}
+   const codes=await det.detect($('cam')).catch(()=>[]);
+   if(codes.length){const codigo=codes[0].rawValue;cerrarCamara();codigoEscaneado(codigo);}
+  },400);
+ }catch(e){alert('No se pudo abrir la cámara');cerrarModal();}
+}
+function cerrarCamara(){clearInterval(window._scan);
+ window._stream?.getTracks().forEach(t=>t.stop());cerrarModal();}
+function codigoEscaneado(codigo){
+ const p=productos.find(x=>x.codigo==codigo);
+ if(p){agregar(p.id);dibujarProductos();return;}
+ $('modal').innerHTML=`<div class="modal"><div><h2>Código nuevo: ${esc(codigo)}</h2>
+ <p>¿Es un producto que ya está en la lista?</p>
+ <input id="asigBuscar" placeholder="Buscar el producto..." oninput="dibujarAsignar('${esc(codigo)}')">
+ <div id="asigLista"></div>
+ <button onclick="formNuevoProducto('${esc(codigo)}',p=>{agregar(p.id);dibujarProductos();})">Es producto nuevo, crearlo</button>
+ <button class="gris" onclick="cerrarModal()">Volver</button></div></div>`;
+}
+function dibujarAsignar(codigo){
+ const q=$('asigBuscar').value.toLowerCase();if(q.length<2){$('asigLista').innerHTML='';return;}
+ $('asigLista').innerHTML=productos.filter(p=>p.nombre.toLowerCase().includes(q)).slice(0,8)
+ .map(p=>`<div class="item"><span>${esc(p.nombre)}</span>
+ <button onclick="asignarCodigo(${p.id},'${esc(codigo)}')">Es este</button></div>`).join('');
+}
+async function asignarCodigo(id,codigo){
+ await sb.from('productos').update({codigo}).eq('id',id);
+ const p=productos.find(x=>x.id==id);p.codigo=codigo;
+ cerrarModal();agregar(id);dibujarProductos();
+ $('msg').textContent='Código guardado para '+p.nombre;
+}
+
+async function deudaCliente(id){
+ const {data:v}=await sb.from('ventas').select('total').eq('metodo_pago','fiado').eq('cliente_id',id);
+ const {data:p}=await sb.from('pagos_fiado').select('monto').eq('cliente_id',id);
+ return (v||[]).reduce((a,x)=>a+ +x.total,0)-(p||[]).reduce((a,x)=>a+ +x.monto,0);
+}
 function confirmarVenta(metodo){
  if(!carrito.length){alert('Agrega un producto primero');return;}
- const total=totalCarrito();
- let extra='';
+ const total=totalCarrito();let extra='';
  if(metodo=='efectivo')extra=`<label>Pagó con:</label>
   <input id="pagoCon" type="number" inputmode="decimal" oninput="document.getElementById('cambio').textContent='Cambio: '+bs((this.value||0)-${total})">
   <h3 id="cambio">Cambio: ${bs(-total)}</h3>`;
  if(metodo=='qr')extra='<p>¿Ya te llegó el pago por QR?</p>';
- if(metodo=='fiado')extra='<label>Nombre del cliente:</label><input id="clienteFiado" placeholder="Nombre">';
+ if(metodo=='fiado')extra=`<label>Cliente de fiado:</label>
+  <select id="clienteFiado"><option value="">-- Elegir cliente --</option>
+  ${clientes.map(c=>`<option value="${c.id}">${esc(c.nombre)} (tope ${bs(c.limite)})</option>`).join('')}</select>
+  <p><small>Solo el dueño crea clientes de fiado.</small></p>`;
  $('modal').innerHTML=`<div class="modal"><div><h2>Confirmar venta</h2>
  ${carrito.map(i=>`<div class="item"><span>${esc(i.nombre)} x ${i.cantidad}</span><b>${bs(i.cantidad*i.precio)}</b></div>`).join('')}
  <div class="total">Total: ${bs(total)}</div><p>Pago: <b>${metodo}</b></p>${extra}
@@ -144,10 +249,11 @@ function confirmarVenta(metodo){
 async function cobrar(metodo){
  let clienteId=null;
  if(metodo=='fiado'){
-   const nombre=$('clienteFiado').value.trim();if(!nombre){alert('Pon el nombre del cliente');return;}
-   let {data}=await sb.from('clientes').select('*').ilike('nombre',nombre).limit(1);
-   if(data&&data.length)clienteId=data[0].id;
-   else{const r=await sb.from('clientes').insert({nombre}).select().single();clienteId=r.data.id;}
+   clienteId=+$('clienteFiado').value;
+   if(!clienteId){alert('Elige el cliente. Si no está, lo tiene que crear el dueño.');return;}
+   const c=clientes.find(x=>x.id==clienteId),deuda=await deudaCliente(clienteId);
+   if(+c.limite>0&&deuda+totalCarrito()>+c.limite){
+     alert('BLOQUEADO: '+c.nombre+' debe '+bs(deuda)+' y su tope es '+bs(c.limite));return;}
  }
  const total=totalCarrito(),items=[...carrito];
  const {data:venta,error}=await sb.from('ventas').insert({
@@ -161,7 +267,8 @@ async function cobrar(metodo){
  carrito=[];cerrarModal();
  $('modal').innerHTML=`<div class="modal"><div><h2>✓ Venta cobrada</h2>
  <div class="total">${bs(total)}</div><p>${metodo} - Tienda ${tienda()}</p>
- <button onclick="cerrarModal()">Nueva venta</button></div></div>`;
+ <button onclick="cerrarModal();ir('inicio')">Volver al menú</button>
+ <button class="claro" onclick="cerrarModal();ir('vender')">Nueva venta</button></div></div>`;
  cargar();
 }
 
@@ -196,17 +303,62 @@ async function vistaInformes(){
  </table></div>`;
 }
 
-/* PRODUCTOS */
+/* PRODUCTOS: solo el dueño ve stock. Incluye importar el Excel limpio */
 async function vistaProductos(){
  const {data:stocks}=await sb.from('stock').select('*');
  const st=(t,id)=>(stocks||[]).find(s=>s.tienda_id==t&&s.producto_id==id)?.cantidad??0;
- $('vista').innerHTML=`<div class="card"><h3>Productos</h3>
- <button onclick="nuevoProducto()">+ Nuevo producto</button>
- <table><tr><th>Producto</th><th>Precio</th><th>Costo</th><th>T1</th><th>T2</th><th></th></tr>
- ${productos.map(p=>`<tr><td>${esc(p.nombre)}<br><small>${esc(p.codigo||'')}</small></td>
+ $('vista').innerHTML=`<div class="card"><h3>Productos (${productos.length})</h3>
+ <button onclick="formNuevoProducto('',()=>cargar())">+ Nuevo producto</button>
+ <button class="claro" onclick="document.getElementById('archivoExcel').click()">Importar Excel de productos</button>
+ <input id="archivoExcel" type="file" accept=".xlsx,.xls" class="oculto" onchange="importarExcel(this)">
+ <p><small>Al importar: ordena por nombre, quita la redundancia (Galletas/Refresco),
+ salta duplicados y los de costo o precio en cero o costo mayor a la venta. Stock arranca en 0.</small></p>
+ <input id="buscarProd" placeholder="Buscar..." oninput="filtrarTablaProd()" style="width:94%">
+ <table id="tablaProd"><tr><th>Producto</th><th>Precio</th><th>Costo</th><th>T1</th><th>T2</th><th></th></tr>
+ ${productos.map(p=>`<tr><td>${esc(p.nombre)}<br><small>${esc(p.categoria||'')} ${esc(p.codigo||'')}</small></td>
  <td>${bs(p.precio)}</td><td>${bs(p.costo)}</td><td>${st(1,p.id)}</td><td>${st(2,p.id)}</td>
  <td><button class="claro" onclick="editarPrecio(${p.id})">Precio</button></td></tr>`).join('')}
  </table></div>`;
+}
+function filtrarTablaProd(){
+ const q=$('buscarProd').value.toLowerCase();
+ document.querySelectorAll('#tablaProd tr').forEach((tr,i)=>{
+  if(i)tr.style.display=tr.textContent.toLowerCase().includes(q)?'':'none';});
+}
+async function importarExcel(input){
+ const file=input.files[0];if(!file)return;
+ $('msg').textContent='Leyendo Excel...';
+ const wb=XLSX.read(await file.arrayBuffer());
+ const filas=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
+ const existentes=new Set(productos.map(p=>p.nombre.toLowerCase().trim()));
+ const vistos=new Set();let nuevos=[];
+ for(const f of filas){
+  let nombre=String(f['Nombre']||'').trim().replace(/\s+/g,' ');
+  let categoria=String(f['Categoría']||f['Categoria']||'VARIOS').trim().toUpperCase();
+  if(categoria=='VARIO')categoria='VARIOS';
+  const costo=+f['Costo']||0,precio=+f['Precio de venta']||0;
+  if(!nombre||!precio||!costo||costo>=precio)continue;
+  if(/^galletas?\s/i.test(nombre)){nombre=nombre.replace(/^galletas?\s/i,'');categoria='GALLETAS';}
+  if(/^refresco en polvo\s/i.test(nombre))nombre=nombre.replace(/^refresco en polvo\s/i,'')+' en polvo';
+  else if(/^refrescos?\s/i.test(nombre))nombre=nombre.replace(/^refrescos?\s/i,'');
+  nombre=nombre.charAt(0).toUpperCase()+nombre.slice(1);
+  const clave=nombre.toLowerCase();
+  if(vistos.has(clave)||existentes.has(clave))continue;
+  vistos.add(clave);
+  nuevos.push({nombre,categoria,costo,precio,codigo:null});
+ }
+ nuevos.sort((a,b)=>a.nombre.localeCompare(b.nombre));
+ let subidos=0;
+ for(let i=0;i<nuevos.length;i+=200){
+  const lote=nuevos.slice(i,i+200);
+  const {data,error}=await sb.from('productos').insert(lote).select();
+  if(error){alert('Error subiendo: '+error.message);break;}
+  await sb.from('stock').insert(data.flatMap(p=>[
+   {tienda_id:1,producto_id:p.id,cantidad:0},{tienda_id:2,producto_id:p.id,cantidad:0}]));
+  subidos+=data.length;$('msg').textContent='Subiendo productos... '+subidos+' de '+nuevos.length;
+ }
+ $('msg').textContent='Listo: '+subidos+' productos subidos, stock en 0 en las 2 tiendas.';
+ cargar();
 }
 async function editarPrecio(id){
  const p=productos.find(x=>x.id==id);
@@ -217,45 +369,41 @@ async function editarPrecio(id){
   precio_anterior:p.precio,precio_nuevo:precio,costo_anterior:p.costo,costo_nuevo:costo});
  $('msg').textContent='Precio actualizado en las 2 tiendas: '+p.nombre+' '+bs(precio);cargar();
 }
-async function nuevoProducto(){
- const nombre=prompt('Nombre del producto:');if(!nombre)return;
- const precio=parseFloat(prompt('Precio de venta Bs:'));if(!precio)return;
- const costo=parseFloat(prompt('Costo Bs:')||0);
- const codigo=prompt('Código de barras (vacío si no tiene):')||null;
- const {data,error}=await sb.from('productos').insert({nombre,precio,costo,codigo}).select().single();
- if(error){alert('Error: '+error.message);return;}
- await sb.from('stock').insert([{tienda_id:1,producto_id:data.id,cantidad:0},
-  {tienda_id:2,producto_id:data.id,cantidad:0}]);
- cargar();
-}
 
-/* RECEPCIONAR */
+/* RECEPCIONAR: pago mitad efectivo / mitad QR / debiendo */
 function vistaRecepcionar(){
  $('vista').innerHTML=`<div class="card"><h3>Recepcionar productos - Tienda ${tienda()}</h3>
- <p>Lo que recepciones sube al stock de esta tienda. Si cambias el precio de venta, cambia en las 2 tiendas.</p>
  <input id="proveedor" placeholder="Proveedor (ej: PIL)" style="width:94%">
  <form onsubmit="agregarRecepcion(event)">
- <select id="recProducto" onchange="llenarRec()">
- <option value="">-- Producto nuevo --</option>
- ${productos.map(p=>`<option value="${p.id}">${esc(p.nombre)}</option>`).join('')}</select>
- <input id="recNombre" placeholder="Nombre si es nuevo">
+ <input id="recBuscar" placeholder="Buscar producto existente..." oninput="dibujarRecBuscar()" style="width:94%">
+ <div id="recResultados"></div>
+ <input id="recNombre" placeholder="Nombre (si es nuevo, escríbelo aquí)">
+ <select id="recCat">${[...new Set(productos.map(p=>p.categoria||'VARIOS'))].map(c=>`<option>${c}</option>`).join('')}</select>
  <input id="recCantidad" type="number" step="any" placeholder="Cantidad" required>
  <input id="recCosto" type="number" step="any" placeholder="Costo por unidad" required>
  <input id="recPrecio" type="number" step="any" placeholder="Precio de venta" required>
  <button>Agregar a la recepción</button></form>
  <div id="recLista"></div></div>`;
- dibujarRec();
+ window._recId=null;dibujarRec();
 }
-function llenarRec(){
- const p=productos.find(x=>x.id==$('recProducto').value);
- if(p){$('recNombre').value=p.nombre;$('recCosto').value=p.costo;$('recPrecio').value=p.precio;}
+function dibujarRecBuscar(){
+ const q=$('recBuscar').value.toLowerCase();
+ if(q.length<2){$('recResultados').innerHTML='';return;}
+ $('recResultados').innerHTML=productos.filter(p=>p.nombre.toLowerCase().includes(q)).slice(0,8)
+ .map(p=>`<div class="item"><span>${esc(p.nombre)}<br><small>${esc(p.categoria||'')}</small></span>
+ <button type="button" onclick="elegirRec(${p.id})">Elegir</button></div>`).join('');
+}
+function elegirRec(id){
+ const p=productos.find(x=>x.id==id);window._recId=id;
+ $('recNombre').value=p.nombre;$('recCosto').value=p.costo;$('recPrecio').value=p.precio;
+ $('recCat').value=p.categoria||'VARIOS';$('recResultados').innerHTML='';
 }
 function agregarRecepcion(e){
  e.preventDefault();
- recItems.push({producto_id:$('recProducto').value?+$('recProducto').value:null,
-  nombre:$('recNombre').value.trim(),cantidad:+$('recCantidad').value,
-  costo:+$('recCosto').value,precio_venta:+$('recPrecio').value});
- if(!recItems[recItems.length-1].nombre){alert('Pon el nombre');recItems.pop();return;}
+ const nombre=$('recNombre').value.trim();if(!nombre){alert('Pon el nombre');return;}
+ recItems.push({producto_id:window._recId,nombre,categoria:$('recCat').value,
+  cantidad:+$('recCantidad').value,costo:+$('recCosto').value,precio_venta:+$('recPrecio').value});
+ window._recId=null;$('recNombre').value='';$('recBuscar').value='';
  dibujarRec();
 }
 function dibujarRec(){
@@ -266,25 +414,27 @@ function dibujarRec(){
  <b>${bs(i.cantidad*i.costo)}</b>
  <button class="gris" onclick="recItems.splice(${n},1);dibujarRec()">Quitar</button></div>`).join('')
  +(recItems.length?`<div class="total">Total a pagar: ${bs(total)}</div>
- <label>Pagado ahora de caja:</label> <input id="recPagado" type="number" step="any" value="${total}">
- <select id="recMetodo"><option value="efectivo">Efectivo de caja</option>
- <option value="qr">QR</option><option value="credito">Queda debiendo al proveedor</option></select>
- <br><br><button onclick="confirmarRecepcion()">CONFIRMAR RECEPCIÓN</button>`:'');
+ <p><b>¿Cómo se paga?</b></p>
+ <label>Efectivo Bs:</label> <input id="recEfectivo" type="number" step="any" value="${total/2}">
+ <label>QR Bs:</label> <input id="recQR" type="number" step="any" value="${total/2}">
+ <p><small>Lo que falte para el total queda debiendo al proveedor.
+ Si es todo debiendo, pon 0 y 0.</small></p>
+ <button onclick="confirmarRecepcion()">CONFIRMAR RECEPCIÓN</button>`:'');
 }
 async function confirmarRecepcion(){
  const proveedor=$('proveedor').value.trim();if(!proveedor){alert('Pon el proveedor');return;}
  const total=recItems.reduce((a,i)=>a+i.cantidad*i.costo,0);
- const metodo=$('recMetodo').value;
- const pagado=metodo=='credito'?0:+$('recPagado').value||0;
+ const efectivo=+$('recEfectivo').value||0,qr=+$('recQR').value||0;
+ const pagado=Math.min(total,efectivo+qr);
+ const metodo=pagado==0?'credito':(efectivo>0&&qr>0?'mixto':efectivo>0?'efectivo':'qr');
  const {data:rec,error}=await sb.from('recepciones').insert({tienda_id:tienda(),
   usuario_id:usuario.id,proveedor,total,pagado,metodo_pago:metodo}).select().single();
  if(error){alert('Error: '+error.message);return;}
  for(const i of recItems){
   let pid=i.producto_id;
   if(!pid){
-   const r=await sb.from('productos').insert({nombre:i.nombre,precio:i.precio_venta,costo:i.costo}).select().single();
-   pid=r.data.id;
-   await sb.from('stock').insert([{tienda_id:1,producto_id:pid,cantidad:0},{tienda_id:2,producto_id:pid,cantidad:0}]);
+   const p=await crearProducto(i.nombre,i.categoria,i.costo,i.precio_venta,null);
+   if(!p)return; pid=p.id;
   }else{
    const p=productos.find(x=>x.id==pid);
    await sb.from('productos').update({precio:i.precio_venta,costo:i.costo}).eq('id',pid);
@@ -297,24 +447,48 @@ async function confirmarRecepcion(){
   const {data:st}=await sb.from('stock').select('*').eq('tienda_id',tienda()).eq('producto_id',pid).single();
   await sb.from('stock').upsert({tienda_id:tienda(),producto_id:pid,cantidad:(+st?.cantidad||0)+i.cantidad});
  }
- if(pagado>0)await sb.from('caja_mov').insert({tienda_id:tienda(),usuario_id:usuario.id,
-  tipo:'egreso',concepto:'Recepción '+proveedor,monto:pagado,metodo_pago:metodo});
- recItems=[];$('msg').textContent='Recepción registrada: '+proveedor+' '+bs(total)+', pagado '+bs(pagado);
+ if(efectivo>0)await sb.from('caja_mov').insert({tienda_id:tienda(),usuario_id:usuario.id,
+  tipo:'egreso',concepto:'Recepción '+proveedor,monto:efectivo,metodo_pago:'efectivo'});
+ if(qr>0)await sb.from('caja_mov').insert({tienda_id:tienda(),usuario_id:usuario.id,
+  tipo:'egreso',concepto:'Recepción '+proveedor,monto:qr,metodo_pago:'qr'});
+ recItems=[];
+ $('msg').textContent='Recepción: '+proveedor+' '+bs(total)+' | Efectivo '+bs(efectivo)
+  +' | QR '+bs(qr)+' | Debiendo '+bs(total-pagado);
  cargar();
 }
 
-/* FIADOS */
+/* FIADOS: solo el dueño crea clientes, con tope y bloqueo */
 async function vistaFiados(){
- const {data:clientes}=await sb.from('clientes').select('*').order('nombre');
  const {data:ventas}=await sb.from('ventas').select('*').eq('metodo_pago','fiado');
  const {data:pagos}=await sb.from('pagos_fiado').select('*');
+ const deuda=c=>(ventas||[]).filter(v=>v.cliente_id==c.id).reduce((a,v)=>a+ +v.total,0)
+  -(pagos||[]).filter(p=>p.cliente_id==c.id).reduce((a,p)=>a+ +p.monto,0);
+ window._reporteFiados=clientes.map(c=>c.nombre+': debe '+bs(deuda(c))+' de tope '+bs(c.limite)).join('\n');
  $('vista').innerHTML=`<div class="card"><h3>Fiados</h3>
- ${(clientes||[]).map(c=>{
-  const debe=(ventas||[]).filter(v=>v.cliente_id==c.id).reduce((a,v)=>a+ +v.total,0)
-   -(pagos||[]).filter(p=>p.cliente_id==c.id).reduce((a,p)=>a+ +p.monto,0);
-  return `<div class="item"><span>${esc(c.nombre)}</span><b>${bs(debe)}</b>
-  ${debe>0?`<button onclick="pagarFiado(${c.id},'${esc(c.nombre)}')">Registrar pago</button>`:''}</div>`;
- }).join('')||'Sin clientes'}</div>`;
+ ${esDueno()?`<button onclick="nuevoClienteFiado()">+ Nuevo cliente de fiado</button>
+ <button class="claro" onclick="reporteWhatsApp()">Reporte por WhatsApp</button>`:''}
+ ${clientes.map(c=>{const d=deuda(c);return `<div class="item">
+  <span>${esc(c.nombre)}<br><small>Tope ${bs(c.limite)}${+c.limite>0&&d>=+c.limite?' - BLOQUEADO':''}</small></span>
+  <b>${bs(d)}</b>
+  ${d>0?`<button onclick="pagarFiado(${c.id},'${esc(c.nombre)}')">Registrar pago</button>`:''}
+  ${esDueno()?`<button class="claro" onclick="editarCliente(${c.id})">Tope</button>`:''}
+  </div>`;}).join('')||'Sin clientes'}</div>`;
+}
+async function nuevoClienteFiado(){
+ const nombre=prompt('Nombre del cliente:');if(!nombre)return;
+ const limite=parseFloat(prompt('Tope de fiado Bs:','100')||0);
+ const telefono=prompt('WhatsApp del cliente (ej: 5917xxxxxxx):')||null;
+ const {error}=await sb.from('clientes').insert({nombre,limite,telefono});
+ if(error)alert('Error: '+error.message);cargar();
+}
+async function editarCliente(id){
+ const c=clientes.find(x=>x.id==id);
+ const limite=parseFloat(prompt('Nuevo tope para '+c.nombre+':',c.limite));
+ if(isNaN(limite))return;
+ await sb.from('clientes').update({limite}).eq('id',id);cargar();
+}
+function reporteWhatsApp(){
+ window.open('https://wa.me/?text='+encodeURIComponent('Reporte de fiados Almacén ABRIL\n'+window._reporteFiados));
 }
 async function pagarFiado(id,nombre){
  const monto=parseFloat(prompt('¿Cuánto pagó '+nombre+'?'));if(!monto)return;
@@ -322,48 +496,92 @@ async function pagarFiado(id,nombre){
  $('msg').textContent='Pago registrado: '+nombre+' '+bs(monto);cargar();
 }
 
-/* ENVASES */
+/* ENVASES: garantía editable, buscador, descuento 20% día 3 y 10% por día */
+function descuentoEnvase(fecha){
+ const dias=Math.floor((Date.now()-new Date(fecha))/86400000);
+ if(dias<3)return 0;
+ return Math.min(100,20+(dias-2)*10);
+}
 async function vistaEnvases(){
  const {data}=await sb.from('envases_mov').select('*').order('created_at',{ascending:false});
- const {data:clientes}=await sb.from('clientes').select('*');
- const nombre=id=>(clientes||[]).find(c=>c.id==id)?.nombre||'Sin nombre';
+ const nombre=id=>clientes.find(c=>c.id==id)?.nombre||'Sin nombre';
+ window._envases=data||[];
  $('vista').innerHTML=`<div class="card"><h3>Envases - Tienda ${tienda()}</h3>
  <button onclick="movEnvase('prestado')">Prestar envase</button>
- <button class="claro" onclick="movEnvase('devuelto')">Devolvió envase</button>
- ${(data||[]).slice(0,30).map(m=>`<div class="item">
- <span>${new Date(m.created_at).toLocaleString()} - ${esc(nombre(m.cliente_id))}</span>
- <span>${m.tipo} x ${m.cantidad}</span><b>${bs(m.garantia)}</b></div>`).join('')||'<p>Sin movimientos</p>'}
- </div>`;
+ <input id="buscarEnvase" placeholder="Buscar por cliente..." oninput="dibujarEnvases()" style="width:94%">
+ <div id="listaEnvases"></div></div>`;
+ dibujarEnvases();
+}
+function dibujarEnvases(){
+ const q=($('buscarEnvase')?.value||'').toLowerCase();
+ const nombre=id=>clientes.find(c=>c.id==id)?.nombre||'Sin nombre';
+ $('listaEnvases').innerHTML=(window._envases||[])
+ .filter(m=>nombre(m.cliente_id).toLowerCase().includes(q)).slice(0,50).map(m=>{
+  const dias=Math.floor((Date.now()-new Date(m.created_at))/86400000);
+  const desc=m.tipo=='prestado'&&!m.cerrado?descuentoEnvase(m.created_at):0;
+  const devolver=+m.garantia*(1-desc/100);
+  return `<div class="item"><span>${esc(nombre(m.cliente_id))} - ${m.tipo} x ${m.cantidad}
+  <br><small>${new Date(m.created_at).toLocaleDateString()} - ${dias} días${m.cerrado?' - cerrado':''}</small></span>
+  <span>Garantía ${bs(m.garantia)}${desc?`<br>Descuento ${desc}%<br><b>Devolver ${bs(devolver)}</b>`:''}</span>
+  ${m.tipo=='prestado'&&!m.cerrado?`<button onclick="devolverEnvase(${m.id},${devolver})">Devolvió</button>
+  <button class="claro" onclick="editarGarantia(${m.id},${m.garantia})">Garantía</button>`:''}
+  </div>`;}).join('')||'<p>Sin movimientos</p>';
 }
 async function movEnvase(tipo){
  const nombre=prompt('Nombre del cliente:');if(!nombre)return;
  const cantidad=parseInt(prompt('¿Cuántos envases?','1'));if(!cantidad)return;
- const garantia=parseFloat(prompt('Garantía Bs:','0')||0);
- let {data}=await sb.from('clientes').select('*').ilike('nombre',nombre).limit(1);
- let cid=data?.[0]?.id;
- if(!cid){const r=await sb.from('clientes').insert({nombre}).select().single();cid=r.data.id;}
- await sb.from('envases_mov').insert({tienda_id:tienda(),cliente_id:cid,tipo,cantidad,garantia});
+ const garantia=parseFloat(prompt('Garantía total Bs:','0')||0);
+ const telefono=prompt('WhatsApp del cliente (ej: 5917xxxxxxx):')||'';
+ let c=clientes.find(x=>x.nombre.toLowerCase()==nombre.toLowerCase());
+ if(!c){const r=await sb.from('clientes').insert({nombre,telefono:telefono||null,limite:0}).select().single();c=r.data;}
+ const {error}=await sb.from('envases_mov').insert({tienda_id:tienda(),cliente_id:c.id,tipo,cantidad,garantia,telefono});
+ if(error){alert('Error: '+error.message);return;}
+ if(telefono){
+  const texto='Hola '+nombre+', en Almacén ABRIL dejaste '+bs(garantia)+' de garantía por '
+   +cantidad+' envase(s). Regla: si devuelves desde el día 3 se descuenta 20% de la garantía, '
+   +'y 10% más por cada día extra. Devuélvelo antes y recuperas todo.';
+  window.open('https://wa.me/'+telefono.replace(/\D/g,'')+'?text='+encodeURIComponent(texto));
+ }
  cargar();
 }
+async function devolverEnvase(id,devolver){
+ if(!confirm('Se le devuelve '+bs(devolver)+' de garantía. ¿Confirmar?'))return;
+ await sb.from('envases_mov').update({cerrado:true}).eq('id',id);
+ $('msg').textContent='Envase devuelto. Garantía a entregar: '+bs(devolver);cargar();
+}
+async function editarGarantia(id,actual){
+ const garantia=parseFloat(prompt('Nueva garantía Bs:',actual));
+ if(isNaN(garantia))return;
+ await sb.from('envases_mov').update({garantia}).eq('id',id);cargar();
+}
 
-/* CAJA */
-async function vistaCaja(){
+/* CAJA Y TURNOS: extracto al cerrar, bloqueo con PIN, reapertura con autorización */
+async function datosCaja(){
  const ini=new Date();ini.setHours(0,0,0,0);
  const {data:ventas}=await sb.from('ventas').select('*').eq('tienda_id',tienda()).gte('created_at',ini.toISOString());
  const {data:movs}=await sb.from('caja_mov').select('*').eq('tienda_id',tienda()).gte('created_at',ini.toISOString()).order('created_at',{ascending:false});
- const ef=(ventas||[]).filter(v=>v.metodo_pago=='efectivo').reduce((a,v)=>a+ +v.total,0);
- const qr=(ventas||[]).filter(v=>v.metodo_pago=='qr').reduce((a,v)=>a+ +v.total,0);
- const eg=(movs||[]).filter(m=>m.tipo=='egreso').reduce((a,m)=>a+ +m.monto,0);
- const ap=(movs||[]).filter(m=>m.tipo=='apertura').reduce((a,m)=>a+ +m.monto,0);
+ const suma=(a,f)=>a.filter(f).reduce((s,x)=>s+ +x.total,0);
+ const sumaM=(a,f)=>a.filter(f).reduce((s,x)=>s+ +x.monto,0);
+ const v=ventas||[],m=movs||[];
+ return {ventas:v,movs:m,
+  efectivo:suma(v,x=>x.metodo_pago=='efectivo'),qr:suma(v,x=>x.metodo_pago=='qr'),
+  tarjeta:suma(v,x=>x.metodo_pago=='tarjeta'),fiado:suma(v,x=>x.metodo_pago=='fiado'),
+  egresos:sumaM(m,x=>x.tipo=='egreso'),apertura:sumaM(m,x=>x.tipo=='apertura')};
+}
+async function vistaCaja(){
+ const d=await datosCaja();
+ const enCaja=d.apertura+d.efectivo-d.egresos;
  $('vista').innerHTML=`<div class="kpis">
- <div class="kpi">Efectivo vendido hoy<b>${bs(ef)}</b></div>
- <div class="kpi">QR hoy<b>${bs(qr)}</b></div>
- <div class="kpi">Salió de caja hoy<b>${bs(eg)}</b></div>
- <div class="kpi">Debe haber en caja<b>${bs(ap+ef-eg)}</b>apertura ${bs(ap)}</div></div>
- <div class="card"><h3>Caja - Tienda ${tienda()}</h3>
+ <div class="kpi">Efectivo vendido hoy<b>${bs(d.efectivo)}</b></div>
+ <div class="kpi">QR hoy<b>${bs(d.qr)}</b></div>
+ <div class="kpi">Salió de caja hoy<b>${bs(d.egresos)}</b></div>
+ <div class="kpi">Debe haber en caja<b>${bs(enCaja)}</b>apertura ${bs(d.apertura)}</div></div>
+ <div class="card"><h3>Caja - Tienda ${tienda()} - ${esc(perfil.nombre)}</h3>
  <button onclick="movCaja('apertura')">Apertura de caja</button>
  <button class="claro" onclick="movCaja('egreso')">Registrar gasto</button>
- ${(movs||[]).map(m=>`<div class="item"><span>${new Date(m.created_at).toLocaleTimeString()} - ${esc(m.concepto)}</span>
+ <button class="gris" onclick="cerrarTurno()">Cerrar turno</button>
+ ${esDueno()?`<button onclick="autorizarReapertura()">Autorizar reapertura</button>`:''}
+ ${d.movs.map(m=>`<div class="item"><span>${new Date(m.created_at).toLocaleTimeString()} - ${esc(m.concepto)}</span>
  <span>${m.tipo}</span><b>${bs(m.monto)}</b></div>`).join('')||'<p>Sin movimientos hoy</p>'}
  </div>`;
 }
@@ -373,10 +591,62 @@ async function movCaja(tipo){
  await sb.from('caja_mov').insert({tienda_id:tienda(),usuario_id:usuario.id,tipo,concepto,monto});
  cargar();
 }
+async function cerrarTurno(){
+ const d=await datosCaja();
+ const enCaja=d.apertura+d.efectivo-d.egresos;
+ const pin=prompt('Crea tu PIN de cierre (4 números). Con ese PIN se desbloquea:');
+ if(!pin||pin.length<4){alert('PIN muy corto');return;}
+ await sb.from('caja_mov').insert({tienda_id:tienda(),usuario_id:usuario.id,tipo:'cierre',
+  concepto:'Cierre '+perfil.nombre+' | Ventas '+bs(d.efectivo+d.qr+d.tarjeta+d.fiado)
+  +' | Efectivo '+bs(d.efectivo)+' | QR '+bs(d.qr)+' | Fiado '+bs(d.fiado)
+  +' | Egresos '+bs(d.egresos)+' | En caja '+bs(enCaja),monto:enCaja});
+ localStorage.setItem('pinCierre',pin);
+ $('modal').innerHTML=`<div class="modal"><div><h2>Extracto de cierre</h2>
+ <table>
+ <tr><td>Ventas en efectivo</td><td>${bs(d.efectivo)}</td></tr>
+ <tr><td>Ventas QR</td><td>${bs(d.qr)}</td></tr>
+ <tr><td>Ventas tarjeta</td><td>${bs(d.tarjeta)}</td></tr>
+ <tr><td>Fiado</td><td>${bs(d.fiado)}</td></tr>
+ <tr><td>Salió de caja</td><td>${bs(d.egresos)}</td></tr>
+ <tr><td><b>Debe haber en caja</b></td><td><b>${bs(enCaja)}</b></td></tr></table>
+ <p>Turno cerrado y bloqueado con PIN.</p>
+ <button onclick="pantallaBloqueo()">Bloquear ahora</button></div></div>`;
+}
+function pantallaBloqueo(){
+ $('modal').innerHTML=`<div class="modal"><div><h2>Turno cerrado</h2>
+ <p>Ingresa tu PIN para reabrir, o pide autorización al dueño.</p>
+ <input id="pinInput" type="password" inputmode="numeric" placeholder="PIN">
+ <button onclick="desbloquear()">Reabrir con PIN</button>
+ <button class="claro" onclick="pedirAutorizacion()">Pedir autorización al dueño</button>
+ </div></div>`;
+}
+function desbloquear(){
+ if($('pinInput').value==localStorage.getItem('pinCierre')){cerrarModal();ir('inicio');}
+ else alert('PIN incorrecto');
+}
+async function pedirAutorizacion(){
+ await sb.from('autorizaciones').insert({tienda_id:tienda(),tipo:'reapertura',solicitado_por:usuario.id});
+ alert('Pedido enviado. Cuando el dueño autorice, toca este botón otra vez.');
+ const {data}=await sb.from('autorizaciones').select('*').eq('tienda_id',tienda())
+  .eq('estado','autorizada').order('created_at',{ascending:false}).limit(1);
+ if(data&&data.length){
+  await sb.from('autorizaciones').update({estado:'usada'}).eq('id',data[0].id);
+  cerrarModal();ir('inicio');alert('Reapertura autorizada por el dueño.');
+ }
+}
+async function autorizarReapertura(){
+ const {data}=await sb.from('autorizaciones').select('*').eq('estado','pendiente')
+  .order('created_at',{ascending:false});
+ if(!data||!data.length){alert('No hay pedidos de reapertura');return;}
+ if(!confirm('Hay '+data.length+' pedido(s). ¿Autorizas la reapertura?'))return;
+ await sb.from('autorizaciones').update({estado:'autorizada'}).eq('estado','pendiente');
+ alert('Autorizado. El vendedor ya puede reabrir.');
+}
 function escuchar(){
  const ch=sb.channel('cambios');
- ['ventas','stock','productos','recepciones','caja_mov','pagos_fiado','envases_mov']
- .forEach(t=>ch.on('postgres_changes',{event:'*',schema:'public',table:t},()=>cargar()));
+ ['ventas','stock','productos','recepciones','caja_mov','pagos_fiado','envases_mov','clientes','autorizaciones']
+ .forEach(t=>ch.on('postgres_changes',{event:'*',schema:'public',table:t},()=>{
+   if(!$('modal').innerHTML)cargar();}));
  ch.subscribe();
 }
 </script></body></html>
