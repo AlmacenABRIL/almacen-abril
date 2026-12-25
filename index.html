@@ -1892,4 +1892,28 @@ setInterval(()=>{
  $('facturaResultado').parentNode.insertBefore(caja,$('facturaResultado'));
 },800);
 </script>
+ <script>
+/* ===== PARCHE v6.21: verificar que el total cuadre ===== */
+const _importarJSONIAorig=importarJSONIA;
+importarJSONIA=function(){
+ let datos,totalFactura=0;
+ try{const txt=$('jsonIA').value;
+  const mObj=txt.match(/\{[\s\S]*\}/),mArr=txt.match(/\[[\s\S]*\]/);
+  if(mObj&&txt.indexOf('{')<txt.indexOf('[')){const o=JSON.parse(mObj[0]);datos=o.items;totalFactura=+o.total_factura||0;}
+  else datos=JSON.parse(mArr[0]);
+ }catch(e){alert('Eso no se pudo leer. Pega el bloque completo');return;}
+ const suma=datos.reduce((a,d)=>a+(+d.paquetes||0)*(+d.precio_paquete||0),0);
+ const dif=totalFactura?suma-totalFactura:0;
+ const aviso=!totalFactura
+  ?`<div class="card">🧮 Suma de productos: <b>${bs(suma)}</b><br><small>La IA no mandó el total de la factura, no se pudo verificar</small></div>`
+  :Math.abs(dif)<=0.10
+  ?`<div class="card" style="border:2px solid green">✅ <b>CUADRA</b><br>Suma: ${bs(suma)} · Factura: ${bs(totalFactura)}${Math.abs(dif)>0.001?` · diferencia ${bs(Math.abs(dif))} por redondeo`:''}</div>`
+  :`<div class="card" style="border:2px solid red">⚠️ <b>NO CUADRA</b><br>Suma: ${bs(suma)} · Factura: ${bs(totalFactura)}<br>Faltan o sobran <b>${bs(Math.abs(dif))}</b>. Revisa antes de agregar.</div>`;
+ const txtOriginal=$('jsonIA').value;
+ $('jsonIA').value=JSON.stringify(datos);
+ _importarJSONIAorig();
+ $('jsonIA').value=txtOriginal;
+ $('facturaResultado').innerHTML=aviso+$('facturaResultado').innerHTML;
+};
+</script>
 </body></html>
