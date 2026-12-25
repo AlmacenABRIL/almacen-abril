@@ -2134,4 +2134,51 @@ guardarBarrasIA=function(n){
  setInterval(instalar,1000);
 })();
 </script>
+ <script>
+/* ===== aviso sin azucar con boton + boton fijo de codigos ===== */
+setInterval(()=>{
+ document.querySelectorAll('[id^="avisoFac"]').forEach(d=>{
+  if(!d.innerHTML.trim()||d.querySelector('.forzarBtn'))return;
+  const n=d.id.replace('avisoFac','');
+  const b=document.createElement('button');
+  b.className='verde forzarBtn';
+  b.textContent='SÍ, ES ESE, AGREGAR IGUAL';
+  b.onclick=()=>{d.innerHTML='';_agregarFacturaSelOrig2(+n);};
+  d.appendChild(b);
+ });
+ document.querySelectorAll('button[onclick^="agregarFacturaSel("]').forEach(btn=>{
+  if(btn.parentNode.querySelector('.btnOtroCodigo'))return;
+  const n=btn.getAttribute('onclick').match(/\d+/)[0];
+  const b=document.createElement('button');
+  b.className='gris btnOtroCodigo';
+  b.textContent='🏷️ Agregar código de barras a este producto';
+  b.onclick=()=>abrirFormBarras(+n);
+  btn.parentNode.appendChild(b);
+ });
+},500);
+abrirFormBarras=function(n){
+ const nombre=$('facProd'+n)?.value.trim();
+ const p=productos.find(x=>x.nombre==nombre);
+ const btn=document.querySelector(`button[onclick="agregarFacturaSel(${n})"]`);
+ if($('formBarras'+n))return;
+ const d=document.createElement('div');d.id='formBarras'+n;
+ if(!p){
+  d.innerHTML=`<div class="card" style="border:2px solid red">⚠️ Primero elige arriba un producto que ya exista.
+  <button class="gris" onclick="document.getElementById('formBarras'+${n}).remove()">Cerrar</button></div>`;
+  btn.parentNode.appendChild(d);return;
+ }
+ const codigos=[...new Set([p.codigo_barras,...(p.codigos_barras||[])].filter(Boolean))];
+ d.innerHTML=`<div class="card" style="border:2px solid #2196f3">
+ <b>🏷️ Códigos de ${esc(nombre)}</b>
+ <p>${codigos.length?'Ya tiene: '+codigos.join(' · '):'Todavía no tiene ninguno'}</p>
+ <p>Escanea el de otro sabor para unirlo:</p>
+ <input id="barrasExistente${n}" type="text" inputmode="numeric" placeholder="Escanea o escribe el código" style="width:100%">
+ <div id="errorBarras${n}"></div>
+ <button class="verde" onclick="guardarBarrasIA(${n})">GUARDAR CÓDIGO</button>
+ <button class="gris" onclick="document.getElementById('formBarras'+${n}).remove()">Cerrar</button>
+ </div>`;
+ btn.parentNode.appendChild(d);
+ $('barrasExistente'+n).focus();
+};
+</script>
 </body></html>
