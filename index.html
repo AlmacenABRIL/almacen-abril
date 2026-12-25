@@ -2337,4 +2337,82 @@ window.vistaCompras=async function(dias=30){
  }
 };
 </script>
+ <script>
+/* ===== Informe de Compras v3: claro + borrar revirtiendo stock ===== */
+window.borrarCompra=async function(id){
+ const {data:rec}=await sb.from('recepciones').select('*').eq('id',id).single();
+ const {data:its}=await sb.from('recepcion_items').select('*').eq('recepcion_id',id);
+ if(!confirm('¿Borrar esta compra de '+(rec?.proveedor||'')+' por Bs '+Number(rec?.total||0).toFixed(2)+'?\n\nSe va a RESTAR del stock todo lo que esta compra sumó.'))return;
+ if(!confirm('Seguro seguro? Esto no se puede deshacer.'))return;
+ for(const i of (its||[])){
+  let {data:p}=await sb.from('productos').select('id,nombre').eq('nombre',i.nombre).maybeSingle();
+  if(!p){const r=await sb.from('productos').select('id,nombre').ilike('nombre',i.nombre).limit(1);p=r.data?.[0];}
+  if(!p)continue;
+  const {data:st}=await sb.from('stock').select('*').eq('producto_id',p.id).eq('tienda_id',rec.tienda_id).maybeSingle();
+  if(st)await sb.from('stock').update({cantidad:Math.max(0,Number(st.cantidad||0)-Number(i.cantidad||0))}).eq('id',st.id);
+ }
+ await sb.from('recepcion_items').delete().eq('recepcion_id',id);
+ const {error}=await sb.from('recepciones').delete().eq('id',id);
+ if(error){alert('Error al borrar: '+error.message);return;}
+ alert('Compra borrada y stock corregido ✅');
+ vistaCompras(30);
+};
+window.vistaCompras=async function(dias=30){
+ const fmt=n=>'Bs '+Number(n||0).toFixed(2);
+ const e=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+ $('vista').innerHTML='<div class="card"><h3>📦 Compras</h3><p>Cargando...</p></div>';
+ try{
+  let fin=new Date();fin.setHours(0,0,0,0);fin.setDate(fin.getDate()+1);
+  let ini=new Date(fin);ini.setDate(ini.getDate()-dias);
+  const {data,error}=await sb.from('recepciones').select('*')
+   .gte('created_at',ini.toISOString()).lt('created_at',fin.toISOString())
+   .order('created_at',{ascending:false});
+  if(error)throw error;
+  const recs=data||[];let items=[];
+  if(recs.length){
+   const r=await sb.from('recepcion_items').select('*').in('recepcion_id',recs.map(x=>x.id));
+   if(r.error)throw r.error;items=r.data||[];
+  }
+  const tot=recs.reduce((s,x)=>s+Number(x.total||0),0);
+  const pag=recs.reduce((s,x)=>s+Number(x.pagado||0),0);
+  let html=`<p><button class="claro" onclick="vistaInformes()">🧾 Ventas</button>
+  <button class="verde" onclick="vistaCompras()">📦 Compras</button></p>
+  <div class="card"><h3>📦 Compras</h3>
+  <p><button class="claro" onclick="vistaCompras(1)">Hoy</button>
+  <button class="claro" onclick="vistaCompras(7)">Semana</button>
+  <button class="claro" onclick="vistaCompras(15)">Quincena</button>
+  <button class="claro" onclick="vistaCompras(30)">Mes</button></p>
+  <div class="kpis">
+  <div class="kpi">Total comprado<b>${fmt(tot)}</b></div>
+  <div class="kpi">Pagado<b>${fmt(pag)}</b></div>
+  <div class="kpi">Debiendo<b>${fmt(Math.max(0,tot-pag))}</b></div>
+  <div class="kpi">Nº compras<b>${recs.length}</b></div></div></div>`;
+  if(!recs.length)html+='<div class="card">No hay compras en este período.</div>';
+  for(const r of recs){
+   const its=items.filter(i=>i.recepcion_id==r.id);
+   html+=`<div class="card">
+   <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+    <div><b style="font-size:18px">${e(r.proveedor||'Sin proveedor')}</b> · Tienda ${r.tienda_id}<br>
+    <small>${new Date(r.created_at).toLocaleString()}</small></div>
+    <button class="rojo" style="width:auto" onclick="borrarCompra('${r.id}')">🗑️ Borrar</button>
+   </div>
+   <hr>
+   <div style="display:grid;grid-template-columns:1fr 60px 90px 90px;gap:6px;font-weight:bold;opacity:.7">
+    <span>Producto</span><span style="text-align:right">Cant.</span>
+    <span style="text-align:right">Costo u.</span><span style="text-align:right">Subtotal</span></div>`+
+   its.map(i=>`<div style="display:grid;grid-template-columns:1fr 60px 90px 90px;gap:6px;padding:4px 0;border-bottom:1px solid #333">
+    <span>${e(i.nombre)}</span>
+    <span style="text-align:right">${i.cantidad}</span>
+    <span style="text-align:right">${fmt(i.costo)}</span>
+    <span style="text-align:right"><b>${fmt(i.cantidad*i.costo)}</b></span></div>`).join('')+
+   `<div style="text-align:right;margin-top:10px;font-size:17px">
+    Total <b>${fmt(r.total)}</b> · Pagado ${fmt(r.pagado)} · Debiendo <b>${fmt(Math.max(0,r.total-r.pagado))}</b></div>
+   </div>`;
+  }
+  $('vista').innerHTML=html;
+ }catch(err){
+  $('vista').innerHTML='<div class="card"><h3>⚠️ Error en Compras</h3><p>'+e(err.message||err)+'</p></div>';
+ }
+};
+</script>
 </body></html>
