@@ -2181,4 +2181,56 @@ abrirFormBarras=function(n){
  $('barrasExistente'+n).focus();
 };
 </script>
+ <script>
+/* ===== candado anti-duplicado + informe de compras ===== */
+const _confirmarRecepcionOrig=confirmarRecepcion;
+let _forzarRec=false,_recPendiente=null;
+confirmarRecepcion=async function(proveedor,efectivo,qr){
+ if(_forzarRec){_forzarRec=false;return _confirmarRecepcionOrig(proveedor,efectivo,qr);}
+ const total=recItems.reduce((a,i)=>a+i.cantidad*i.costo,0);
+ const huella=recItems.map(i=>norm(i.nombre)+'|'+i.cantidad+'|'+(+i.costo).toFixed(2)).sort().join(';');
+ const {data:recs}=await sb.from('recepciones').select('*')
+  .eq('tienda_id',tienda()).eq('proveedor',proveedor).eq('total',total)
+  .order('created_at',{ascending:false}).limit(5);
+ for(const r of (recs||[])){
+  const {data:its}=await sb.from('recepcion_items').select('*').eq('recepcion_id',r.id);
+  const h2=(its||[]).map(i=>norm(i.nombre)+'|'+i.cantidad+'|'+(+i.costo).toFixed(2)).sort().join(';');
+  if(h2===huella){
+   _recPendiente=[proveedor,efectivo,qr];
+   abrirModal(`<h3>⚠️ ESTA FACTURA YA LA METISTE</h3>
+   <p>Proveedor: <b>${esc(proveedor)}</b><br>Total: <b>${bs(total)}</b><br>
+   Ya está registrada el ${new Date(r.created_at).toLocaleString()}</p>
+   <p>Si la metes otra vez, el stock se duplica.</p>
+   <button class="verde" onclick="cerrarModal()">NO, CANCELAR</button>
+   <button class="rojo" onclick="_forzarRec=true;cerrarModal();confirmarRecepcion(..._recPendiente)">SÍ, ES OTRA ENTREGA IGUAL</button>`);
+   return;
+  }
+ }
+ return _confirmarRecepcionOrig(proveedor,efectivo,qr);
+};
+vistaCompras=async function(){
+ abrirModal('<h3>🧾 Compras / Recepciones</h3><p>Cargando...</p>');
+ const {data:recs,error}=await sb.from('recepciones').select('*')
+  .eq('tienda_id',tienda()).order('created_at',{ascending:false}).limit(30);
+ if(error)return abrirModal('<h3>⚠️ Error</h3><p>'+esc(error.message)+'</p><button class="gris" onclick="cerrarModal()">Cerrar</button>');
+ let html='<h3>🧾 Compras / Recepciones</h3><div style="max-height:65vh;overflow:auto">';
+ if(!recs?.length)html+='<p>No hay compras registradas en esta tienda.</p>';
+ for(const r of (recs||[])){
+  const {data:its}=await sb.from('recepcion_items').select('*').eq('recepcion_id',r.id);
+  html+=`<div class="card"><b>${esc(r.proveedor||'')}</b> · ${new Date(r.created_at).toLocaleString()}<br>
+  Total <b>${bs(r.total)}</b> · Pagado ${bs(r.pagado)} · Debiendo ${bs(Math.max(0,r.total-r.pagado))}<br>`+
+  (its||[]).map(i=>`• ${esc(i.nombre)} × ${i.cantidad} a ${bs(i.costo)} = ${bs(i.cantidad*i.costo)}`).join('<br>')+'</div>';
+ }
+ html+='</div><button class="gris" onclick="cerrarModal()">Cerrar</button>';
+ abrirModal(html);
+};
+setInterval(()=>{
+ if(document.getElementById('btnCompras'))return;
+ const b=document.createElement('button');
+ b.id='btnCompras';b.textContent='🧾 Compras';
+ b.style.cssText='position:fixed;right:12px;bottom:76px;z-index:999;width:auto;padding:10px 14px;border-radius:24px;background:#6a1b9a;color:#fff';
+ b.onclick=vistaCompras;
+ document.body.appendChild(b);
+},800);
+</script>
 </body></html>
