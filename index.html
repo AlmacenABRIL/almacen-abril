@@ -86,8 +86,15 @@ function dibujarMenu(){
 }
 function ir(t){tab=t;dibujarMenu();cargar();}
 async function cargar(){
- const p=await sb.from('productos').select('*').eq('activo',true).order('nombre');
- productos=p.data||[];
+ let todos=[],desde=0;
+while(true){
+ const p=await sb.from('productos').select('*').eq('activo',true).order('nombre').range(desde,desde+999);
+ if(!p.data||!p.data.length)break;
+ todos=todos.concat(p.data);
+ if(p.data.length<1000)break;
+ desde+=1000;
+}
+productos=todos;
  const s=await sb.from('stock').select('*').eq('tienda_id',tienda());
  stock={};(s.data||[]).forEach(x=>stock[x.producto_id]=+x.cantidad);
  const c=await sb.from('clientes').select('*').order('nombre');
