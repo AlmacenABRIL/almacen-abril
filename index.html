@@ -376,7 +376,7 @@ async function vistaProductos(){
  const st=(t,id)=>(stocks||[]).find(s=>s.tienda_id==t&&s.producto_id==id)?.cantidad??0;
  $('vista').innerHTML=`<div class="card"><h3>Productos (${productos.length})</h3>
  <button onclick="formNuevoProducto('',()=>cargar())">+ Nuevo producto</button>
- <button class="claro" onclick="document.getElementById('archivoExcel').click()">Importar Excel de productos</button>
+ <button class="claro" onclick="document.getElementById('archivoExcel').click()">Importar Excel de productos</button> <button class="claro" onclick="exportarExcel()">Exportar Excel</button>
  <input id="archivoExcel" type="file" accept=".xlsx,.xls" class="oculto" onchange="importarExcel(this)">
  <p><small>Al importar: ordena por nombre, quita la redundancia (Galletas/Refresco),
  salta duplicados y los de costo o precio en cero o costo mayor a la venta. Stock arranca en 0.</small></p>
@@ -384,10 +384,10 @@ async function vistaProductos(){
  <table id="tablaProd"><tr><th>Producto</th><th>Precio</th><th>Costo</th><th>T1</th><th>T2</th><th></th></tr>
  ${productos.map(p=>`<tr><td>${esc(p.nombre)}<br><small>${esc(p.categoria||'')} ${esc(p.codigo||'')}</small></td>
  <td>${bs(p.precio)}</td><td>${bs(p.costo)}</td><td>${st(1,p.id)}</td><td>${st(2,p.id)}</td>
- <td><button class="claro" onclick="editarPrecio(${p.id})">Precio</button></td></tr>`).join('')}
+ <td><button class="claro" onclick="editarProducto(${p.id})">Editar</button></td></tr>`).join('')}
  </table></div>`;
 }
-function filtrarTablaProd(){
+async function editarProducto(id){ const p=productos.find(x=>x.id==id);if(!p)return; const {data:stocks}=await sb.from('stock').select('*').eq('producto_id',id); const s1=(stocks||[]).find(s=>s.tienda_id==1),s2=(stocks||[]).find(s=>s.tienda_id==2); let nombre=prompt('Nombre (borra todo y dale Aceptar para ELIMINAR el producto):',p.nombre);if(nombre===null)return; if(nombre.trim()===''){ if(confirm('¿Eliminar '+p.nombre+' para siempre?')){ await sb.from('stock').delete().eq('producto_id',id); await sb.from('productos').delete().eq('id',id); await cargar();vistaProductos();} return;} let costo=prompt('Precio de compra (costo):',p.costo);if(costo===null)return; let precio=prompt('Precio de venta:',p.precio);if(precio===null)return; let t1=prompt('Existencias T1:',s1?s1.cantidad:0);if(t1===null)return; let t2=prompt('Existencias T2:',s2?s2.cantidad:0);if(t2===null)return; await sb.from('productos').update({nombre:nombre.trim(),costo:parseFloat(String(costo).replace(',','.'))||0,precio:parseFloat(String(precio).replace(',','.'))||0}).eq('id',id); const pares=[[1,s1,t1],[2,s2,t2]]; for(const [tienda,ex,cant] of pares){ const c=parseInt(cant)||0; if(ex)await sb.from('stock').update({cantidad:c}).eq('id',ex.id); else await sb.from('stock').insert({tienda_id:tienda,producto_id:id,cantidad:c});} await cargar();vistaProductos(); } async function exportarExcel(){ const {data:stocks}=await sb.from('stock').select('*'); const st=(t,id)=>(stocks||[]).find(s=>s.tienda_id==t&&s.producto_id==id)?.cantidad??0; const filas=productos.map(p=>{const a=st(1,p.id),b=st(2,p.id);return{Producto:p.nombre,Categoria:p.categoria||'',Codigo:p.codigo||'',Costo:p.costo,Precio:p.precio,T1:a,T2:b,Total:a+b,'Valor en costo':(a+b)*(p.costo||0)};}); const ws=XLSX.utils.json_to_sheet(filas); const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'Inventario'); XLSX.writeFile(wb,'inventario.xlsx'); } function filtrarTablaProd(){
  const q=$('buscarProd').value.toLowerCase();
  document.querySelectorAll('#tablaProd tr').forEach((tr,i)=>{
   if(i)tr.style.display=tr.textContent.toLowerCase().includes(q)?'':'none';});
