@@ -1156,7 +1156,7 @@ async function informeTransferencias(){
 function deviceId(){let d=localStorage.getItem('deviceId');if(!d){d=crypto.randomUUID();localStorage.setItem('deviceId',d);}return d;}
 function distM(a,b,c,d){const R=6371000,x=(c-a)*Math.PI/180,y=(d-b)*Math.PI/180;const h=Math.sin(x/2)**2+Math.cos(a*Math.PI/180)*Math.cos(c*Math.PI/180)*Math.sin(y/2)**2;return Math.round(2*R*Math.asin(Math.sqrt(h)));}
 async function vistaEmpleados(mesTxt=''){
- const {data:emps,[STRIPPED] sb.from('empleados').select('*').eq('activo',true).order('nombre');
+ const {data:emps,error } = await sb.from('empleados').select('*').eq('activo',true).order('nombre');
  if(error){$('vista').innerHTML='<div class="card"><h3>Empleados</h3><p style="color:red">'+esc(error.message)+'</p></div>';return;}
  window._emps=emps||[];
  const mes=mesTxt||new Date().toISOString().slice(0,7);
