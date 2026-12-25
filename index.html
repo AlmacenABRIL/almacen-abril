@@ -1036,4 +1036,203 @@ function escuchar(){
   if(!$('modal').innerHTML)cargar();}));
  ch.subscribe();
 }
-</script></body></html>
+<script>
+/* ===== PARCHE v5: duplicados, buscador desplegable, WhatsApp, logo, transferencias, empleados ===== */
+COLORES.empleados='celeste';
+const _tabsOrig=tabs;
+tabs=function(){const t=_tabsOrig();if(!t.some(x=>x[0]=='empleados'))t.push(['empleados','Empleados']);return t;};
+dibujarMenu=function(){$('menu').innerHTML=(tab==='inicio'?'':[['inicio','← Menú']].map(t=>`<button class="gris" onclick="ir('inicio')">← Menú</button>`).join(''));};
+const _cargarOrig=cargar;
+cargar=async function(){if(tab=='empleados'){dibujarMenu();vistaEmpleados();return;}return _cargarOrig();};
+
+/* Logo: tocarlo como dueño para subir la imagen, queda en el equipo */
+(function(){const st=document.createElement('style');
+st.textContent='.buscadorWrap{position:relative}#productos{position:absolute;left:0;right:0;top:100%;z-index:50;background:#fff;border:1px solid #c9d6ee;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.25);max-height:55vh;overflow:auto}#productos:empty{display:none}#productos .prod{display:block;width:100%;text-align:left;background:#fff;color:#14213d;border-bottom:1px solid #eee;border-radius:0;padding:12px}.logoImg{height:42px;width:42px;object-fit:contain;border-radius:8px;vertical-align:middle;cursor:pointer}';
+document.head.appendChild(st);
+function ponerLogo(){document.querySelectorAll('header b,#login h2').forEach(el=>{if(el.dataset.logo)return;el.dataset.logo=1;
+ const img=document.createElement('img');img.className='logoImg';img.title='Logo';
+ const l=localStorage.getItem('logoAbril');if(l)img.src=l;else img.style.display='none';
+ img.onclick=()=>{if(!esDueno())return;const inp=document.createElement('input');inp.type='file';inp.accept='image/*';
+  inp.onchange=()=>{const f=inp.files[0];if(!f)return;const r=new FileReader();
+   r.onload=()=>{localStorage.setItem('logoAbril',r.result);document.querySelectorAll('.logoImg').forEach(i=>{i.src=r.result;i.style.display='';});};
+   r.readAsDataURL(f);};inp.click();};
+ el.prepend(img);});}
+setInterval(ponerLogo,1000);})();
+
+/* Venta: buscador con lista desplegable y pagos solo con productos */
+vistaVender=function(){catSel='TODAS';
+ $('vista').innerHTML=`<div class="grid"><section class="card">
+ <div class="buscadorWrap"><input id="buscar" placeholder="Buscar por nombre o código..." oninput="dibujarProductos()" autocomplete="off"><div id="productos"></div></div>
+ <p><button class="celeste" onclick="escanear()">Escanear código con cámara</button>
+ <button class="azul" onclick="crearProductoVenta()">+ Producto nuevo</button></p>
+ <aside class="card"><h3>Venta actual</h3><div id="carrito"></div>
+ <div class="total">Total: <span id="total"></span></div>
+ <div class="pagos" id="pagos">
+ <button class="verde" onclick="confirmarVenta('efectivo')">Efectivo</button>
+ <button class="celeste" onclick="confirmarVenta('qr')">QR</button>
+ <button class="morado" onclick="confirmarVenta('tarjeta')">Tarjeta</button>
+ <button class="rosa" onclick="confirmarVenta('fiado')">Fiado</button></div><br>
+ <button class="gris" onclick="carrito=[];dibujarCarrito()">Cancelar venta</button></aside>
+ </section></div>`;dibujarCarrito();};
+dibujarProductos=function(){const q=($('buscar')?.value||'').toLowerCase().trim();
+ if(!q){$('productos').innerHTML='';return;}
+ const lista=productos.filter(p=>p.nombre.toLowerCase().includes(q)||(p.codigo||'').includes(q));
+ $('productos').innerHTML=lista.slice(0,40).map(p=>`<button class="prod" onclick="elegirProducto(${p.id})">
+ <b>${esc(p.nombre)}</b> <small>${esc(p.categoria||'VARIOS')} · Stock T${tienda()}: ${stock[p.id]??0}</small><br>
+ <span class="precio">${bs(p.precio)}</span></button>`).join('')
+ ||'<p style="padding:12px">No existe. Créalo con + Producto nuevo.</p>';};
+function elegirProducto(id){agregar(id);$('buscar').value='';$('productos').innerHTML='';$('buscar').focus();}
+const _dibCarritoOrig=dibujarCarrito;
+dibujarCarrito=function(){_dibCarritoOrig();if($('pagos'))$('pagos').style.display=carrito.length?'grid':'none';};
+
+/* Deuda: boton WhatsApp dentro del detalle */
+const _detalleFiadoOrig=detalleFiado;
+detalleFiado=async function(id){await _detalleFiadoOrig(id);
+ const div=document.querySelector('#modal .modal > div');if(!div)return;
+ const b=document.createElement('button');b.className='verde';b.textContent='Mandar detalle a su WhatsApp';
+ b.onclick=()=>detalleDeudaWhats(id);div.prepend(b);};
+async function detalleDeudaWhats(id){const c=clientes.find(x=>x.id==id);if(!c)return;
+ let tel=(c.telefono||'').replace(/\D/g,'');
+ if(!tel){tel=(prompt('WhatsApp de '+c.nombre+' (ej: 5917xxxxxxx):')||'').replace(/\D/g,'');
+  if(!tel)return;await sb.from('clientes').update({telefono:tel}).eq('id',id);c.telefono=tel;}
+ if(tel.length==8)tel='591'+tel;
+ const {data:vs}=await sb.from('ventas').select('*').eq('cliente_id',id).eq('metodo_pago','fiado').order('created_at');
+ const {data:ps}=await sb.from('pagos_fiado').select('*').eq('cliente_id',id).order('created_at');
+ let items=[];if(vs&&vs.length){const r=await sb.from('venta_items').select('*').in('venta_id',vs.map(v=>v.id));items=r.data||[];}
+ let t='*Almacén ABRIL*\nHola '+c.nombre+', detalle de tu cuenta:\n',tot=0,pag=0;
+ (vs||[]).forEach(v=>{tot+=+v.total;t+='\n'+new Date(v.created_at).toLocaleDateString()+' (Tienda '+v.tienda_id+'):\n';
+  items.filter(i=>i.venta_id==v.id).forEach(i=>{t+='- '+i.nombre+' x'+i.cantidad+' = '+bs(i.precio*i.cantidad)+'\n';});
+  t+='Subtotal: '+bs(v.total)+'\n';});
+ if(ps&&ps.length){t+='\nPagos:\n';ps.forEach(p=>{pag+=+p.monto;t+='- '+new Date(p.created_at).toLocaleDateString()+': '+bs(p.monto)+'\n';});}
+ t+='\nTotal fiado: '+bs(tot)+'\nTotal pagado: '+bs(pag)+'\n*Saldo que debes: '+bs(tot-pag)+'*';
+ window.open('https://wa.me/'+tel+'?text='+encodeURIComponent(t),'_blank');}
+
+/* Informe de ventas a WhatsApp */
+const _vistaInformesOrig=vistaInformes;
+vistaInformes=async function(d,des,has){await _vistaInformesOrig(d,des,has);
+ const card=document.querySelector('#vista .card');if(!card)return;
+ const b=document.createElement('button');b.className='verde';b.textContent='Mandar informe a WhatsApp';
+ b.onclick=()=>window.open('https://wa.me/?text='+encodeURIComponent('*Informe de ventas Almacén ABRIL*\n'+$('vista').innerText),'_blank');
+ card.appendChild(b);};
+
+/* Transferencias: registrar primero, avisar error, informe por fecha */
+ejecutarTransfer=async function(desde,hasta){let ok=0;
+ for(const i of trItems){
+  const {data:s}=await sb.from('stock').select('*').eq('tienda_id',desde).eq('producto_id',i.id).maybeSingle();
+  if(!s||+s.cantidad<i.cantidad){aviso('⚠️ Sin stock','No hay '+i.cantidad+' de '+i.nombre+' en T'+desde);continue;}
+  const {error}=await sb.from('transferencias').insert({tipo:'producto',producto_id:i.id,nombre:i.nombre,cantidad:i.cantidad,desde,hasta,usuario_id:usuario.id,concepto:'por '+(perfil.nombre||'')});
+  if(error){aviso('⚠️ NO se transfirió','Error al registrar '+i.nombre+': '+error.message);continue;}
+  await moverStock(i.id,desde,-i.cantidad);await moverStock(i.id,hasta,i.cantidad);ok++;}
+ trItems=[];aviso('✓ TRANSFERIDO Y REGISTRADO',ok+' producto(s) de T'+desde+' a T'+hasta,()=>cargar());};
+revisarTransferPlata=function(){const monto=+$('tr_monto').value,desde=+$('tr_desde').value,hasta=+$('tr_hasta').value,con=$('tr_concepto').value.trim();
+ if(!monto||desde===hasta)return aviso('⚠️ Revisa','Pon el monto y tiendas distintas.');
+ confirmar('Revisa la transferencia','Pasar '+bs(monto)+' de Tienda '+desde+' a Tienda '+hasta+'?',async()=>{
+  const {error}=await sb.from('transferencias').insert({tipo:'plata',monto,desde,hasta,usuario_id:usuario.id,concepto:con+' por '+(perfil.nombre||'')});
+  if(error)return aviso('⚠️ NO se transfirió','Error al registrar: '+error.message);
+  const r=await sb.from('caja_mov').insert([{tienda_id:desde,tipo:'egreso',concepto:'Transferencia a T'+hasta+' '+con,monto,usuario_id:usuario.id},{tienda_id:hasta,tipo:'ingreso',concepto:'Transferencia de T'+desde+' '+con,monto,usuario_id:usuario.id}]);
+  if(r.error)return aviso('⚠️ Ojo','Quedó registrada pero falló caja: '+r.error.message);
+  aviso('✓ PLATA TRANSFERIDA Y REGISTRADA',bs(monto)+' de T'+desde+' a T'+hasta,()=>cargar());});};
+const _vistaTransfOrig=vistaTransferencias;
+vistaTransferencias=async function(){await _vistaTransfOrig();
+ const div=document.createElement('div');div.className='card';
+ div.innerHTML=`<h3>Informe de transferencias</h3>
+ Desde <input type="date" id="trDesde"> Hasta <input type="date" id="trHasta">
+ <button class="azul" onclick="informeTransferencias()">Ver informe</button>
+ <button class="verde" onclick="window.open('https://wa.me/?text='+encodeURIComponent(window._trTexto||'Primero toca Ver informe'),'_blank')">WhatsApp</button>
+ <div id="trInforme"></div>`;
+ $('vista').prepend(div);};
+async function informeTransferencias(){
+ let q=sb.from('transferencias').select('*').order('created_at',{ascending:false}).limit(300);
+ if($('trDesde').value)q=q.gte('created_at',new Date($('trDesde').value+'T00:00:00').toISOString());
+ if($('trHasta').value){const h=new Date($('trHasta').value+'T00:00:00');h.setDate(h.getDate()+1);q=q.lt('created_at',h.toISOString());}
+ const {data,error}=await q;if(error)return aviso('⚠️ Error',error.message);
+ const rows=data||[];
+ const totP=rows.filter(x=>x.tipo==='plata').reduce((a,x)=>a+ +x.monto,0);
+ const totU=rows.filter(x=>x.tipo!=='plata').reduce((a,x)=>a+ +x.cantidad,0);
+ window._trTexto='*Informe de transferencias Almacén ABRIL*\n'+rows.map(x=>new Date(x.created_at).toLocaleString()+' - '+(x.tipo==='plata'?'Bs '+x.monto:x.cantidad+' x '+x.nombre)+' de T'+x.desde+' a T'+x.hasta+' '+(x.concepto||'')).join('\n')+'\n\nTotal: '+totU+' unidades, '+bs(totP);
+ $('trInforme').innerHTML='<p><b>Total: '+totU+' unidades · '+bs(totP)+'</b></p>'+(rows.map(x=>`<div class="item"><span>${new Date(x.created_at).toLocaleString()}<br>${x.tipo==='plata'?'Plata '+bs(x.monto):x.cantidad+' x '+esc(x.nombre||'')} de T${x.desde} a T${x.hasta}<br><small>${esc(x.concepto||'')}</small></span></div>`).join('')||'Sin movimientos en el periodo');}
+
+/* ===== EMPLEADOS ===== */
+function deviceId(){let d=localStorage.getItem('deviceId');if(!d){d=crypto.randomUUID();localStorage.setItem('deviceId',d);}return d;}
+function distM(a,b,c,d){const R=6371000,x=(c-a)*Math.PI/180,y=(d-b)*Math.PI/180;const h=Math.sin(x/2)**2+Math.cos(a*Math.PI/180)*Math.cos(c*Math.PI/180)*Math.sin(y/2)**2;return Math.round(2*R*Math.asin(Math.sqrt(h)));}
+async function vistaEmpleados(mesTxt=''){
+ const {data:emps,[STRIPPED] sb.from('empleados').select('*').eq('activo',true).order('nombre');
+ if(error){$('vista').innerHTML='<div class="card"><h3>Empleados</h3><p style="color:red">'+esc(error.message)+'</p></div>';return;}
+ window._emps=emps||[];
+ const mes=mesTxt||new Date().toISOString().slice(0,7);
+ const ini=new Date(mes+'-01T00:00:00'),fin=new Date(ini);fin.setMonth(fin.getMonth()+1);
+ const {data:asis}=await sb.from('asistencia').select('*').gte('created_at',ini.toISOString()).lt('created_at',fin.toISOString()).order('created_at');
+ window._asis=asis||[];window._mesEmp=mes;
+ $('vista').innerHTML=`<div class="card"><h3>Marcar ingreso / salida</h3>
+ <select id="empSel">${window._emps.map(e=>`<option value="${e.id}">${esc(e.nombre)} (T${e.tienda_id})</option>`).join('')}</select>
+ <p><button class="verde" onclick="marcarAsistencia('ingreso')">Marcar INGRESO</button>
+ <button class="celeste" onclick="marcarAsistencia('salida')">Marcar SALIDA</button></p>
+ <small>Solo desde el celular registrado y estando en la tienda.</small></div>
+ ${esDueno()?`<div class="card"><h3>Registrar trabajador</h3>
+ <input id="eNombre" placeholder="Nombre"><input id="eTel" placeholder="WhatsApp 5917xxxxxxx">
+ <select id="eTipo"><option value="mensual">Fijo mensual</option><option value="dia">Por día</option><option value="hora">Por hora</option><option value="esporadico">Esporádico (por día)</option></select>
+ <input id="eTarifa" type="number" step="any" placeholder="Sueldo mensual o tarifa Bs">
+ <select id="eTienda"><option value="1">Tienda 1</option><option value="2">Tienda 2</option></select>
+ <label>Ingreso <input id="eDesde" type="time"></label> <label>Salida <input id="eHasta" type="time"></label>
+ <button class="azul" onclick="crearEmpleado()">Registrar trabajador</button>
+ <p><button class="gris" onclick="fijarUbicacionTienda()">Fijar ubicación de Tienda ${tienda()} estando aquí</button></p></div>
+ <div class="card"><h3>Trabajadores y horarios</h3>
+ ${window._emps.map(e=>`<div class="item"><span><b>${esc(e.nombre)}</b> T${e.tienda_id} · ${e.tipo} ${bs(e.tarifa)}<br>
+ <small>Horario ${e.horario_desde||'-'} a ${e.horario_hasta||'-'} · Celular ${e.dispositivo?'registrado':'SIN registrar'}</small></span>
+ <span><button class="claro" onclick="editarHorario(${e.id})">Horario</button>
+ <button class="claro" onclick="registrarCelular(${e.id})">Registrar este celular</button></span></div>`).join('')||'Sin trabajadores'}</div>
+ <div class="card"><h3>Informe mensual para pagar</h3>
+ <input type="month" id="mesEmp" value="${mes}">
+ <button class="azul" onclick="vistaEmpleados(document.getElementById('mesEmp').value)">Ver</button>
+ <button class="verde" onclick="window.open('https://wa.me/?text='+encodeURIComponent(window._infEmpTexto||''),'_blank')">WhatsApp</button>
+ ${resumenEmpleados()}</div>`:''}
+ <div class="card"><h3>Marcaciones del mes</h3>
+ ${window._asis.slice().reverse().slice(0,100).map(a=>{const e=window._emps.find(x=>x.id==a.empleado_id);
+ return `<div class="item"><span>${esc(e?e.nombre:'?')} · ${a.tipo}<br><small>${new Date(a.created_at).toLocaleString()} T${a.tienda_id}${a.distancia!=null?' · a '+a.distancia+' m':''}</small></span></div>`;}).join('')||'Sin marcaciones'}</div>`;}
+function resumenEmpleados(){let txt='*Informe mensual empleados '+window._mesEmp+'*\n';
+ const html=window._emps.map(e=>{const rows=window._asis.filter(a=>a.empleado_id==e.id);
+  const dias=new Set(rows.filter(a=>a.tipo=='ingreso').map(a=>a.created_at.slice(0,10))).size;
+  let minutos=0,tard=0,minTarde=0,abierto=null;
+  rows.forEach(a=>{if(a.tipo=='ingreso'){abierto=new Date(a.created_at);
+    if(e.horario_desde){const p=e.horario_desde.split(':');const esp=new Date(a.created_at);esp.setHours(+p[0],+p[1],0,0);
+     const dif=Math.round((new Date(a.created_at)-esp)/60000);if(dif>5){tard++;minTarde+=dif;}}}
+   else if(a.tipo=='salida'&&abierto){minutos+=Math.max(0,(new Date(a.created_at)-abierto)/60000);abierto=null;}});
+  const horas=(minutos/60).toFixed(1);
+  const pagar=e.tipo=='mensual'?+e.tarifa:e.tipo=='hora'?horas* +e.tarifa:dias* +e.tarifa;
+  txt+='\n'+e.nombre+': '+dias+' días, '+horas+' h, '+tard+' tardanzas ('+minTarde+' min), a pagar '+bs(pagar);
+  return `<div class="item"><span><b>${esc(e.nombre)}</b> (${e.tipo})<br><small>${dias} días · ${horas} h · ${tard} tardanzas (${minTarde} min)</small></span><b>${bs(pagar)}</b></div>`;}).join('');
+ window._infEmpTexto=txt;return html||'Sin trabajadores';}
+async function crearEmpleado(){const nombre=$('eNombre').value.trim();if(!nombre)return alert('Pon el nombre');
+ const {error}=await sb.from('empleados').insert({nombre,telefono:$('eTel').value.trim()||null,tipo:$('eTipo').value,
+  tarifa:+$('eTarifa').value||0,tienda_id:+$('eTienda').value,horario_desde:$('eDesde').value||null,horario_hasta:$('eHasta').value||null});
+ if(error)return alert('Error: '+error.message);
+ alert('Registrado. Ahora registra su celular.');vistaEmpleados(window._mesEmp);}
+async function editarHorario(id){const e=window._emps.find(x=>x.id==id);
+ const d=prompt('Hora ingreso (HH:MM)',e.horario_desde||'08:00');if(d===null)return;
+ const h=prompt('Hora salida (HH:MM)',e.horario_hasta||'16:00');if(h===null)return;
+ const t=prompt('Tipo: mensual / dia / hora / esporadico',e.tipo);if(t===null)return;
+ const tarifa=parseFloat(prompt('Sueldo o tarifa Bs',e.tarifa));if(isNaN(tarifa))return;
+ const {error}=await sb.from('empleados').update({horario_desde:d,horario_hasta:h,tipo:t,tarifa}).eq('id',id);
+ if(error)return alert('Error: '+error.message);vistaEmpleados(window._mesEmp);}
+async function registrarCelular(id){
+ if(!confirm('¿Registrar ESTE celular para este trabajador?'))return;
+ const {error}=await sb.from('empleados').update({dispositivo:deviceId()}).eq('id',id);
+ if(error)return alert('Error: '+error.message);alert('Celular registrado');vistaEmpleados(window._mesEmp);}
+function fijarUbicacionTienda(){navigator.geolocation.getCurrentPosition(p=>{
+ localStorage.setItem('ubiTienda'+tienda(),JSON.stringify({lat:p.coords.latitude,lng:p.coords.longitude}));
+ alert('Ubicación de Tienda '+tienda()+' fijada');},()=>alert('Activa el GPS.'));}
+async function marcarAsistencia(tipo){
+ const e=window._emps.find(x=>x.id==$('empSel').value);if(!e)return alert('Elige trabajador');
+ if(!e.dispositivo)return alert(e.nombre+' no tiene celular registrado.');
+ if(e.dispositivo!==deviceId())return alert('Este no es el celular registrado de '+e.nombre+'.');
+ navigator.geolocation.getCurrentPosition(async p=>{
+  let distancia=null;const ubi=JSON.parse(localStorage.getItem('ubiTienda'+e.tienda_id)||'null');
+  if(ubi)distancia=distM(ubi.lat,ubi.lng,p.coords.latitude,p.coords.longitude);
+  if(distancia!=null&&distancia>150)return alert('Estás a '+distancia+' m de la tienda. Solo se marca en la tienda.');
+  const {error}=await sb.from('asistencia').insert({empleado_id:e.id,tienda_id:e.tienda_id,tipo,
+   lat:p.coords.latitude,lng:p.coords.longitude,distancia,dispositivo:deviceId()});
+  if(error)return alert('Error al marcar: '+error.message);
+  alert(tipo=='ingreso'?'Ingreso registrado':'Salida registrada');vistaEmpleados(window._mesEmp);
+ },()=>alert('Activa el GPS para marcar.'),{enableHighAccuracy:true,timeout:10000});}
+ </script>
+ </body></html>
