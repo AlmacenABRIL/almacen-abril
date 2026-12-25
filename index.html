@@ -1644,4 +1644,37 @@ dibujarRec=function(){
  <button class="verde" onclick="revisarRecepcion()">REVISAR Y CONFIRMAR RECEPCIÓN →</button>`:'');
 };
 </script>
+ <script>
+/* ===== PARCHE v6.12+v6.13: boton AGREGADO + pago en 0 por defecto ===== */
+const _agregarFacturaSelOrig=agregarFacturaSel;
+agregarFacturaSel=function(n){
+ _agregarFacturaSelOrig(n);
+ const btn=document.querySelector(`button[onclick="agregarFacturaSel(${n})"]`);
+ if(btn){btn.textContent='✓ AGREGADO';btn.disabled=true;btn.className='gris';}
+};
+document.addEventListener('change',e=>{
+ const m=(e.target.id||'').match(/^fac(?:Prod|Cant|Unid|Prec)(\d+)$/);
+ if(!m)return;
+ const btn=document.querySelector(`button[onclick="agregarFacturaSel(${m[1]})"]`);
+ if(btn&&btn.disabled){btn.textContent='+ Agregar a recepción';btn.disabled=false;btn.className='verde';}
+});
+dibujarRec=function(){
+ if(!$('recLista'))return;
+ const efAntes=$('recEfectivo')?.value,qrAntes=$('recQR')?.value;
+ const total=recItems.reduce((a,i)=>a+i.cantidad*i.costo,0);
+ $('recLista').innerHTML=recItems.map((i,n)=>`<div class="card">
+ <b>${esc(i.nombre)}</b> <span style="float:right"><b>${bs(i.cantidad*i.costo)}</b></span><br>
+ <label>Cantidad</label><input type="number" step="any" value="${i.cantidad}" onchange="editarRec(${n},'cantidad',this.value)">
+ <label>Van a la otra tienda</label><input type="number" step="any" value="${i.otra||0}" onchange="editarRec(${n},'otra',this.value)">
+ <label>Costo por unidad Bs</label><input type="number" step="any" value="${i.costo}" onchange="editarRec(${n},'costo',this.value)">
+ <label>Precio de venta Bs</label><input type="number" step="any" value="${i.precio_venta}" onchange="editarRec(${n},'precio_venta',this.value)">
+ <button class="rojo" onclick="recItems.splice(${n},1);dibujarRec()">Quitar</button></div>`).join('')
+ +(recItems.length?`<div class="total">Total a pagar: ${bs(total)}</div>
+ <p><b>¿Cómo se pagó? Marca de dónde salió la plata</b></p>
+ <label>Efectivo Bs</label><input id="recEfectivo" type="number" step="any" value="${efAntes!==undefined&&efAntes!==''?efAntes:0}">
+ <label>QR Bs</label><input id="recQR" type="number" step="any" value="${qrAntes!==undefined&&qrAntes!==''?qrAntes:0}">
+ <p><small>Si no marcas nada, queda todo debiendo al proveedor.</small></p>
+ <button class="verde" onclick="revisarRecepcion()">REVISAR Y CONFIRMAR RECEPCIÓN →</button>`:'');
+};
+</script>
 </body></html>
