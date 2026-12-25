@@ -1463,4 +1463,48 @@ imprimirTicket=function(){const v=window._ultimaVenta;if(!v)return;
  window.print();};
 setInterval(pintarLogo,800);
 </script>
+ <script>
+/* ===== PARCHE v6.6: leer factura en formato PAQUETE x PRECIO ===== */
+leerFactura=async function(input){const f=input.files[0];if(!f)return;
+ $('facturaResultado').innerHTML='<p>Leyendo factura, espera...</p>';
+ try{const r=await Tesseract.recognize(f,'spa');
+  const lineas=r.data.text.split('\n').map(l=>l.trim()).filter(l=>l);
+  let html='',n=0;
+  lineas.forEach((l,i)=>{
+   const m=l.match(/([\d.,]+)\s*(?:PAQUETE|UNIDAD|CAJA|BULTO|FARDO)?\s*x\s*([\d.,]+)/i);
+   if(!m)return;
+   const nombreLinea=lineas[i-1]||'';
+   const cantPaq=parseFloat(m[1].replace(',','.'));
+   const precioPaq=parseFloat(m[2].replace(',','.'));
+   const palabras=norm(nombreLinea.replace(/^[A-Z0-9-]+\s*-\s*/,'')).split(/\s+/).filter(w=>w.length>2&&!['los','las','del','con'].includes(w));
+   let mejor=null,mejorPts=0;
+   productos.forEach(p=>{const nn=norm(p.nombre);let pts=0;
+    palabras.forEach(w=>{if(nn.includes(w))pts+=w.length;});
+    if(pts>mejorPts){mejorPts=pts;mejor=p;}});
+   if(!mejor||mejorPts<6)return;
+   n++;
+   html+=`<div class="card"><b>${esc(nombreLinea)}</b><br>
+   <small>Coincide con: <b>${esc(mejor.nombre)}</b> · Precio venta actual ${bs(mejor.precio)} · Costo actual ${bs(mejor.costo)}</small><br>
+   <label>Paquetes</label><input id="facCant${n}" type="number" step="any" value="${cantPaq}">
+   <label>Unidades por paquete</label><input id="facUnid${n}" type="number" step="any" value="1">
+   <label>Precio por paquete Bs</label><input id="facPrec${n}" type="number" step="any" value="${precioPaq}">
+   <button class="verde" onclick="agregarFactura(${mejor.id},${n},${mejor.precio},${mejor.costo})">+ Agregar a recepción</button></div>`;
+  });
+  const descM=r.data.text.match(/DESCUENTO\s*Bs\.?\s*([\d.,]+)/i);
+  if(descM&&parseFloat(descM[1].replace(',','.'))>0){
+   const totM=r.data.text.match(/MONTO A PAGAR\s*Bs\.?\s*([\d.,]+)/i);
+   if(totM&&$('recCobrado'))$('recCobrado').value=parseFloat(totM[1].replace(',','.'));
+   html+='<p><b>La factura trae descuento del proveedor, ya lo dejé puesto en "Cuánto cobraron".</b></p>';}
+  $('facturaResultado').innerHTML=html||'<p>⚠️ No reconoció productos. Sacá la foto más derecho, sin arrugas y con buena luz.</p>';
+ }catch(e){$('facturaResultado').innerHTML='<p>⚠️ No se pudo leer: '+esc(e.message)+'</p>';}};
+function agregarFactura(id,n,precioVenta,costoActual){
+ const paq=+$('facCant'+n).value||0, porPaq=+$('facUnid'+n).value||1, precioPaq=+$('facPrec'+n).value||0;
+ const cant=paq*porPaq, costoUnit=porPaq?precioPaq/porPaq:0;
+ const p=productos.find(x=>x.id==id);
+ recItems.push({producto_id:id,nombre:p.nombre,categoria:p.categoria||'VARIOS',cantidad:cant,otra:0,costo:costoUnit,precio_venta:precioVenta});
+ dibujarRec();
+ aviso('✓ AGREGADO',p.nombre+' x '+cant+' a costo '+bs(costoUnit)
+  +(Math.abs(costoUnit-costoActual)>0.01?'. OJO: antes costaba '+bs(costoActual):'. Coincide con el costo actual.'));
+}
+</script>
 </body></html>
