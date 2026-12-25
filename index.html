@@ -4,22 +4,32 @@
 <title>Almacén ABRIL</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
-body{font-family:Arial,sans-serif;margin:0;background:#f4f4f4;color:#222}
-header{background:#176b3a;color:#fff;padding:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-header b{font-size:20px}select,input,button{font-size:16px;padding:10px;border-radius:8px;border:1px solid #bbb}
-button{background:#176b3a;color:#fff;border:0;cursor:pointer}button.gris{background:#666}
+body{font-family:Arial,sans-serif;margin:0;background:#eef2f8;color:#17233b}
+header{background:#0b2a5b;color:#fff;padding:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+header b{font-size:20px}select,input,button{font-size:16px;padding:10px;border-radius:8px;border:1px solid #aebbd2}
+button{background:#0b2a5b;color:#fff;border:0;cursor:pointer}button.gris{background:#5b6b85}
+button.claro{background:#dbe7fb;color:#0b2a5b}
+nav{display:flex;gap:8px;padding:10px 14px;flex-wrap:wrap;background:#fff}
+nav button{background:#dbe7fb;color:#0b2a5b}nav button.activo{background:#0b2a5b;color:#fff}
 #login{max-width:360px;margin:60px auto;background:#fff;padding:24px;border-radius:14px}
 #login input{width:92%;margin:8px 0}#login button{width:100%}
-main{display:grid;grid-template-columns:1fr 340px;gap:14px;padding:14px}
-@media(max-width:800px){main{grid-template-columns:1fr}}
-.card{background:#fff;border-radius:14px;padding:14px}
+main{padding:14px}.grid{display:grid;grid-template-columns:1fr 340px;gap:14px}
+@media(max-width:800px){.grid{grid-template-columns:1fr}}
+.card{background:#fff;border-radius:14px;padding:14px;margin-bottom:14px}
 #productos{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:10px}
-.prod{border:1px solid #ddd;border-radius:12px;padding:12px;cursor:pointer;background:#fff;text-align:left;color:#222}
-.prod b{display:block;font-size:16px}.precio{color:#176b3a;font-weight:bold;font-size:18px}
-.item{display:flex;justify-content:space-between;align-items:center;margin:10px 0}
+.prod{border:1px solid #d5deee;border-radius:12px;padding:12px;cursor:pointer;background:#fff;text-align:left;color:#17233b}
+.prod b{display:block}.precio{color:#0b2a5b;font-weight:bold;font-size:18px}
+.item{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:10px 0;border-bottom:1px solid #eee;padding-bottom:8px}
 .item button{padding:4px 10px}.total{font-size:26px;font-weight:bold;margin:14px 0}
 .pagos{display:grid;grid-template-columns:1fr 1fr;gap:8px}.pagos button{padding:14px}
-#buscar{width:94%} .oculto{display:none} #msg{padding:0 14px;font-weight:bold}
+#buscar{width:94%}.oculto{display:none}#msg{padding:0 14px;font-weight:bold;color:#0b2a5b}
+table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px solid #e3e9f4;text-align:left}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px}
+.modal>div{background:#fff;border-radius:16px;padding:22px;max-width:420px;width:100%}
+.modal input{width:92%;margin:8px 0}.modal button{width:100%;padding:14px;margin-top:8px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+.kpi{background:#0b2a5b;color:#fff;border-radius:12px;padding:16px}.kpi b{font-size:24px;display:block}
+form input,form select{margin:4px}
 </style></head><body>
 <div id="login"><h2>Almacén ABRIL</h2>
 <input id="email" type="email" placeholder="Tu correo">
@@ -29,125 +39,344 @@ main{display:grid;grid-template-columns:1fr 340px;gap:14px;padding:14px}
 <div id="app" class="oculto">
 <header><b>Almacén ABRIL</b>
 <select id="tienda" onchange="cargar()"><option value="1">Tienda 1</option><option value="2">Tienda 2</option></select>
-<span id="hoy"></span><span style="flex:1"></span>
-<button class="gris" onclick="nuevoProducto()">+ Producto</button>
+<span id="quien"></span><span id="hoy"></span><span style="flex:1"></span>
 <button class="gris" onclick="salir()">Salir</button></header>
-<p id="msg"></p>
-<main>
-<section class="card"><input id="buscar" placeholder="Buscar producto o código..." oninput="dibujar()">
-<div id="productos"></div></section>
-<aside class="card"><h3>Venta actual</h3><div id="carrito">Sin productos</div>
-<div class="total">Total: Bs <span id="total">0.00</span></div>
-<div class="pagos">
-<button onclick="cobrar('efectivo')">Efectivo</button>
-<button onclick="cobrar('qr')">QR</button>
-<button onclick="cobrar('tarjeta')">Tarjeta</button>
-<button onclick="cobrar('fiado')">Fiado</button>
-</div><br><button class="gris" onclick="carrito=[];dibujarCarrito()">Cancelar venta</button>
-</aside></main></div>
+<nav id="menu"></nav><p id="msg"></p><main id="vista"></main></div>
+<div id="modal"></div>
 
 <script>
-const sb=supabase.createClient(
-'https://yurgbaterouhjvcnlgvx.supabase.co',
+const sb=supabase.createClient('https://yurgbaterouhjvcnlgvx.supabase.co',
 'sb_publishable_tnx2sFN30kDK7d-on24--g_LfN4cirx');
-let productos=[],stock={},carrito=[],usuario=null;
-const $=id=>document.getElementById(id);
-const tienda=()=>+$('tienda').value;
+let productos=[],stock={},carrito=[],usuario=null,perfil=null,tab='vender',recItems=[];
+const $=id=>document.getElementById(id), tienda=()=>+$('tienda').value;
+const bs=n=>'Bs '+(+n||0).toFixed(2), esc=s=>String(s??'').replace(/</g,'&lt;');
 
 async function entrar(){
  const {data,error}=await sb.auth.signInWithPassword({email:$('email').value.trim(),password:$('pass').value});
  if(error){$('error').textContent='No se pudo entrar: '+error.message;return;}
- usuario=data.user;mostrar();
+ usuario=data.user;iniciar();
 }
 async function salir(){await sb.auth.signOut();location.reload();}
-function mostrar(){$('login').classList.add('oculto');$('app').classList.remove('oculto');cargar();escuchar();}
-sb.auth.getSession().then(({data})=>{if(data.session){usuario=data.session.user;mostrar();}});
+sb.auth.getSession().then(({data})=>{if(data.session){usuario=data.session.user;iniciar();}});
 
+async function iniciar(){
+ const {data}=await sb.from('perfiles').select('*').eq('id',usuario.id).single();
+ perfil=data||{nombre:'Usuario',rol:'cajero',tienda_id:1};
+ if(perfil.rol=='cajero'&&perfil.tienda_id){$('tienda').value=perfil.tienda_id;$('tienda').disabled=true;}
+ $('quien').textContent=perfil.nombre+' ('+(perfil.rol=='dueno'?'Dueño':'Vendedor')+')';
+ $('login').classList.add('oculto');$('app').classList.remove('oculto');
+ dibujarMenu();cargar();escuchar();
+}
+function dibujarMenu(){
+ let tabs=[['vender','Vender'],['recepcionar','Recepcionar productos'],['fiados','Fiados'],['envases','Envases'],['caja','Caja']];
+ if(perfil.rol=='dueno')tabs.splice(1,0,['informes','Informes'],['productos','Productos']);
+ $('menu').innerHTML=tabs.map(t=>`<button class="${tab==t[0]?'activo':''}" onclick="ir('${t[0]}')">${t[1]}</button>`).join('');
+}
+function ir(t){tab=t;dibujarMenu();cargar();}
 async function cargar(){
  const p=await sb.from('productos').select('*').eq('activo',true).order('nombre');
  productos=p.data||[];
  const s=await sb.from('stock').select('*').eq('tienda_id',tienda());
  stock={};(s.data||[]).forEach(x=>stock[x.producto_id]=+x.cantidad);
- dibujar();ventasHoy();
+ ventasHoy();
+ ({vender:vistaVender,informes:vistaInformes,productos:vistaProductos,
+   recepcionar:vistaRecepcionar,fiados:vistaFiados,envases:vistaEnvases,caja:vistaCaja}[tab])();
 }
 async function ventasHoy(){
  const ini=new Date();ini.setHours(0,0,0,0);
  const {data}=await sb.from('ventas').select('total').eq('tienda_id',tienda()).gte('created_at',ini.toISOString());
- const t=(data||[]).reduce((a,v)=>a+ +v.total,0);
- $('hoy').textContent='Hoy: Bs '+t.toFixed(2)+' ('+(data||[]).length+' ventas)';
+ $('hoy').textContent='Hoy: '+bs((data||[]).reduce((a,v)=>a+ +v.total,0))+' ('+(data||[]).length+' ventas)';
 }
-function dibujar(){
- const q=$('buscar').value.toLowerCase();
+
+/* VENDER */
+function vistaVender(){
+ $('vista').innerHTML=`<div class="grid">
+ <section class="card"><input id="buscar" placeholder="Buscar producto o código..." oninput="dibujarProductos()">
+ <div id="productos"></div></section>
+ <aside class="card"><h3>Venta actual</h3><div id="carrito"></div>
+ <div class="total">Total: <span id="total"></span></div>
+ <div class="pagos">
+ <button onclick="confirmarVenta('efectivo')">Efectivo</button>
+ <button onclick="confirmarVenta('qr')">QR</button>
+ <button onclick="confirmarVenta('tarjeta')">Tarjeta</button>
+ <button onclick="confirmarVenta('fiado')">Fiado</button></div><br>
+ <button class="gris" onclick="carrito=[];dibujarCarrito()">Cancelar venta</button>
+ </aside></div>`;
+ dibujarProductos();
+}
+function dibujarProductos(){
+ const q=($('buscar')?.value||'').toLowerCase();
  $('productos').innerHTML=productos
  .filter(p=>p.nombre.toLowerCase().includes(q)||(p.codigo||'').includes(q))
- .map(p=>`<button class="prod" onclick="agregar(${p.id})"><b>${p.nombre}</b>
- <span class="precio">Bs ${(+p.precio).toFixed(2)}</span><br>Stock: ${stock[p.id]??0}</button>`).join('')
- ||'No hay productos';
+ .map(p=>`<button class="prod" onclick="agregar(${p.id})"><b>${esc(p.nombre)}</b>
+ <span class="precio">${bs(p.precio)}</span><br>Stock: ${stock[p.id]??0}</button>`).join('')||'No hay productos';
  dibujarCarrito();
 }
-function agregar(id){
- const p=productos.find(x=>x.id==id);
- const it=carrito.find(x=>x.id==id);
- if(it)it.cantidad++;else carrito.push({...p,cantidad:1});
- dibujarCarrito();
-}
-function cambiar(id,d){
- const it=carrito.find(x=>x.id==id);if(!it)return;
- it.cantidad+=d;if(it.cantidad<=0)carrito=carrito.filter(x=>x.id!=id);
- dibujarCarrito();
-}
+function agregar(id){const p=productos.find(x=>x.id==id),it=carrito.find(x=>x.id==id);
+ if(it)it.cantidad++;else carrito.push({...p,cantidad:1});dibujarCarrito();}
+function cambiar(id,d){const it=carrito.find(x=>x.id==id);if(!it)return;
+ it.cantidad+=d;if(it.cantidad<=0)carrito=carrito.filter(x=>x.id!=id);dibujarCarrito();}
+const totalCarrito=()=>carrito.reduce((a,i)=>a+i.cantidad*i.precio,0);
 function dibujarCarrito(){
+ if(!$('carrito'))return;
  $('carrito').innerHTML=carrito.length?carrito.map(i=>
- `<div class="item"><span>${i.nombre}<br>Bs ${(+i.precio).toFixed(2)}</span>
+ `<div class="item"><span>${esc(i.nombre)}<br>${bs(i.precio)}</span>
  <span><button onclick="cambiar(${i.id},-1)">-</button> ${i.cantidad}
- <button onclick="cambiar(${i.id},1)">+</button></span>
- <b>Bs ${(i.cantidad*i.precio).toFixed(2)}</b></div>`).join(''):'Sin productos';
- $('total').textContent=carrito.reduce((a,i)=>a+i.cantidad*i.precio,0).toFixed(2);
+ <button onclick="cambiar(${i.id},1)">+</button></span><b>${bs(i.cantidad*i.precio)}</b></div>`).join(''):'Sin productos';
+ $('total').textContent=bs(totalCarrito());
+}
+function cerrarModal(){$('modal').innerHTML='';}
+function confirmarVenta(metodo){
+ if(!carrito.length){alert('Agrega un producto primero');return;}
+ const total=totalCarrito();
+ let extra='';
+ if(metodo=='efectivo')extra=`<label>Pagó con:</label>
+  <input id="pagoCon" type="number" inputmode="decimal" oninput="document.getElementById('cambio').textContent='Cambio: '+bs((this.value||0)-${total})">
+  <h3 id="cambio">Cambio: ${bs(-total)}</h3>`;
+ if(metodo=='qr')extra='<p>¿Ya te llegó el pago por QR?</p>';
+ if(metodo=='fiado')extra='<label>Nombre del cliente:</label><input id="clienteFiado" placeholder="Nombre">';
+ $('modal').innerHTML=`<div class="modal"><div><h2>Confirmar venta</h2>
+ ${carrito.map(i=>`<div class="item"><span>${esc(i.nombre)} x ${i.cantidad}</span><b>${bs(i.cantidad*i.precio)}</b></div>`).join('')}
+ <div class="total">Total: ${bs(total)}</div><p>Pago: <b>${metodo}</b></p>${extra}
+ <button onclick="cobrar('${metodo}')">CONFIRMAR VENTA</button>
+ <button class="gris" onclick="cerrarModal()">Volver</button></div></div>`;
 }
 async function cobrar(metodo){
- if(!carrito.length){alert('Agrega un producto primero');return;}
  let clienteId=null;
  if(metodo=='fiado'){
-   const nombre=prompt('Nombre del cliente del fiado:');if(!nombre)return;
+   const nombre=$('clienteFiado').value.trim();if(!nombre){alert('Pon el nombre del cliente');return;}
    let {data}=await sb.from('clientes').select('*').ilike('nombre',nombre).limit(1);
    if(data&&data.length)clienteId=data[0].id;
    else{const r=await sb.from('clientes').insert({nombre}).select().single();clienteId=r.data.id;}
  }
- const total=carrito.reduce((a,i)=>a+i.cantidad*i.precio,0);
+ const total=totalCarrito(),items=[...carrito];
  const {data:venta,error}=await sb.from('ventas').insert({
-   tienda_id:tienda(),usuario_id:usuario.id,cliente_id:clienteId,
-   total,metodo_pago:metodo,client_uuid:crypto.randomUUID()
- }).select().single();
+  tienda_id:tienda(),usuario_id:usuario.id,cliente_id:clienteId,total,
+  metodo_pago:metodo,client_uuid:crypto.randomUUID()}).select().single();
  if(error){alert('Error: '+error.message);return;}
- await sb.from('venta_items').insert(carrito.map(i=>({
-   venta_id:venta.id,producto_id:i.id,nombre:i.nombre,
-   cantidad:i.cantidad,precio:i.precio,costo:i.costo})));
- for(const i of carrito){
-   await sb.from('stock').upsert({tienda_id:tienda(),producto_id:i.id,
-     cantidad:(stock[i.id]??0)-i.cantidad});
- }
- carrito=[];$('msg').textContent='Venta cobrada: Bs '+total.toFixed(2)+' ('+metodo+')';
+ await sb.from('venta_items').insert(items.map(i=>({venta_id:venta.id,producto_id:i.id,
+  nombre:i.nombre,cantidad:i.cantidad,precio:i.precio,costo:i.costo})));
+ for(const i of items)await sb.from('stock').upsert({tienda_id:tienda(),producto_id:i.id,
+  cantidad:(stock[i.id]??0)-i.cantidad});
+ carrito=[];cerrarModal();
+ $('modal').innerHTML=`<div class="modal"><div><h2>✓ Venta cobrada</h2>
+ <div class="total">${bs(total)}</div><p>${metodo} - Tienda ${tienda()}</p>
+ <button onclick="cerrarModal()">Nueva venta</button></div></div>`;
  cargar();
+}
+
+/* INFORMES */
+async function vistaInformes(){
+ const desde=new Date();desde.setDate(desde.getDate()-7);
+ const {data:ventas}=await sb.from('ventas').select('*').gte('created_at',desde.toISOString()).order('created_at',{ascending:false});
+ const v=ventas||[],hoy=new Date();hoy.setHours(0,0,0,0);
+ const deHoy=v.filter(x=>new Date(x.created_at)>=hoy);
+ const suma=a=>a.reduce((s,x)=>s+ +x.total,0);
+ const porMetodo=m=>suma(deHoy.filter(x=>x.metodo_pago==m));
+ const {data:items}=await sb.from('venta_items').select('nombre,cantidad,precio,costo,venta_id');
+ const ids=new Set(deHoy.map(x=>x.id));
+ const top={};(items||[]).filter(i=>ids.has(i.venta_id)).forEach(i=>top[i.nombre]=(top[i.nombre]||0)+ +i.cantidad);
+ const ganancia=(items||[]).filter(i=>ids.has(i.venta_id)).reduce((s,i)=>s+(i.precio-i.costo)*i.cantidad,0);
+ $('vista').innerHTML=`<div class="kpis">
+ <div class="kpi">Ventas hoy<b>${bs(suma(deHoy))}</b>${deHoy.length} ventas</div>
+ <div class="kpi">Tienda 1 hoy<b>${bs(suma(deHoy.filter(x=>x.tienda_id==1)))}</b></div>
+ <div class="kpi">Tienda 2 hoy<b>${bs(suma(deHoy.filter(x=>x.tienda_id==2)))}</b></div>
+ <div class="kpi">Ganancia hoy aprox.<b>${bs(ganancia)}</b></div>
+ <div class="kpi">Últimos 7 días<b>${bs(suma(v))}</b>${v.length} ventas</div></div>
+ <div class="card"><h3>Hoy por forma de pago</h3>
+ <table><tr><td>Efectivo</td><td>${bs(porMetodo('efectivo'))}</td></tr>
+ <tr><td>QR</td><td>${bs(porMetodo('qr'))}</td></tr>
+ <tr><td>Tarjeta</td><td>${bs(porMetodo('tarjeta'))}</td></tr>
+ <tr><td>Fiado</td><td>${bs(porMetodo('fiado'))}</td></tr></table></div>
+ <div class="card"><h3>Lo más vendido hoy</h3>
+ ${Object.entries(top).sort((a,b)=>b[1]-a[1]).slice(0,10).map(x=>`<div class="item"><span>${esc(x[0])}</span><b>${x[1]}</b></div>`).join('')||'Sin ventas hoy'}</div>
+ <div class="card"><h3>Últimas ventas</h3><table>
+ <tr><th>Fecha</th><th>Tienda</th><th>Pago</th><th>Total</th></tr>
+ ${v.slice(0,30).map(x=>`<tr><td>${new Date(x.created_at).toLocaleString()}</td><td>${x.tienda_id}</td><td>${x.metodo_pago}</td><td>${bs(x.total)}</td></tr>`).join('')}
+ </table></div>`;
+}
+
+/* PRODUCTOS */
+async function vistaProductos(){
+ const {data:stocks}=await sb.from('stock').select('*');
+ const st=(t,id)=>(stocks||[]).find(s=>s.tienda_id==t&&s.producto_id==id)?.cantidad??0;
+ $('vista').innerHTML=`<div class="card"><h3>Productos</h3>
+ <button onclick="nuevoProducto()">+ Nuevo producto</button>
+ <table><tr><th>Producto</th><th>Precio</th><th>Costo</th><th>T1</th><th>T2</th><th></th></tr>
+ ${productos.map(p=>`<tr><td>${esc(p.nombre)}<br><small>${esc(p.codigo||'')}</small></td>
+ <td>${bs(p.precio)}</td><td>${bs(p.costo)}</td><td>${st(1,p.id)}</td><td>${st(2,p.id)}</td>
+ <td><button class="claro" onclick="editarPrecio(${p.id})">Precio</button></td></tr>`).join('')}
+ </table></div>`;
+}
+async function editarPrecio(id){
+ const p=productos.find(x=>x.id==id);
+ const precio=parseFloat(prompt('Precio de venta para las 2 tiendas:',p.precio));if(!precio)return;
+ const costo=parseFloat(prompt('Costo:',p.costo)||p.costo);
+ await sb.from('productos').update({precio,costo}).eq('id',id);
+ await sb.from('cambios_precio').insert({producto_id:id,usuario_id:usuario.id,tienda_id:tienda(),
+  precio_anterior:p.precio,precio_nuevo:precio,costo_anterior:p.costo,costo_nuevo:costo});
+ $('msg').textContent='Precio actualizado en las 2 tiendas: '+p.nombre+' '+bs(precio);cargar();
 }
 async function nuevoProducto(){
  const nombre=prompt('Nombre del producto:');if(!nombre)return;
  const precio=parseFloat(prompt('Precio de venta Bs:'));if(!precio)return;
- const costo=parseFloat(prompt('Costo Bs (0 si no sabes):')||0);
- const codigo=prompt('Código de barras (deja vacío si no tiene):')||null;
- const cant=parseFloat(prompt('Stock inicial en esta tienda:')||0);
- const {data,error}=await sb.from('productos')
-   .insert({nombre,precio,costo,codigo}).select().single();
+ const costo=parseFloat(prompt('Costo Bs:')||0);
+ const codigo=prompt('Código de barras (vacío si no tiene):')||null;
+ const {data,error}=await sb.from('productos').insert({nombre,precio,costo,codigo}).select().single();
  if(error){alert('Error: '+error.message);return;}
- await sb.from('stock').insert([
-   {tienda_id:1,producto_id:data.id,cantidad:tienda()==1?cant:0},
-   {tienda_id:2,producto_id:data.id,cantidad:tienda()==2?cant:0}]);
+ await sb.from('stock').insert([{tienda_id:1,producto_id:data.id,cantidad:0},
+  {tienda_id:2,producto_id:data.id,cantidad:0}]);
+ cargar();
+}
+
+/* RECEPCIONAR */
+function vistaRecepcionar(){
+ $('vista').innerHTML=`<div class="card"><h3>Recepcionar productos - Tienda ${tienda()}</h3>
+ <p>Lo que recepciones sube al stock de esta tienda. Si cambias el precio de venta, cambia en las 2 tiendas.</p>
+ <input id="proveedor" placeholder="Proveedor (ej: PIL)" style="width:94%">
+ <form onsubmit="agregarRecepcion(event)">
+ <select id="recProducto" onchange="llenarRec()">
+ <option value="">-- Producto nuevo --</option>
+ ${productos.map(p=>`<option value="${p.id}">${esc(p.nombre)}</option>`).join('')}</select>
+ <input id="recNombre" placeholder="Nombre si es nuevo">
+ <input id="recCantidad" type="number" step="any" placeholder="Cantidad" required>
+ <input id="recCosto" type="number" step="any" placeholder="Costo por unidad" required>
+ <input id="recPrecio" type="number" step="any" placeholder="Precio de venta" required>
+ <button>Agregar a la recepción</button></form>
+ <div id="recLista"></div></div>`;
+ dibujarRec();
+}
+function llenarRec(){
+ const p=productos.find(x=>x.id==$('recProducto').value);
+ if(p){$('recNombre').value=p.nombre;$('recCosto').value=p.costo;$('recPrecio').value=p.precio;}
+}
+function agregarRecepcion(e){
+ e.preventDefault();
+ recItems.push({producto_id:$('recProducto').value?+$('recProducto').value:null,
+  nombre:$('recNombre').value.trim(),cantidad:+$('recCantidad').value,
+  costo:+$('recCosto').value,precio_venta:+$('recPrecio').value});
+ if(!recItems[recItems.length-1].nombre){alert('Pon el nombre');recItems.pop();return;}
+ dibujarRec();
+}
+function dibujarRec(){
+ if(!$('recLista'))return;
+ const total=recItems.reduce((a,i)=>a+i.cantidad*i.costo,0);
+ $('recLista').innerHTML=recItems.map((i,n)=>`<div class="item">
+ <span>${esc(i.nombre)} x ${i.cantidad}<br>Costo ${bs(i.costo)} - Venta ${bs(i.precio_venta)}</span>
+ <b>${bs(i.cantidad*i.costo)}</b>
+ <button class="gris" onclick="recItems.splice(${n},1);dibujarRec()">Quitar</button></div>`).join('')
+ +(recItems.length?`<div class="total">Total a pagar: ${bs(total)}</div>
+ <label>Pagado ahora de caja:</label> <input id="recPagado" type="number" step="any" value="${total}">
+ <select id="recMetodo"><option value="efectivo">Efectivo de caja</option>
+ <option value="qr">QR</option><option value="credito">Queda debiendo al proveedor</option></select>
+ <br><br><button onclick="confirmarRecepcion()">CONFIRMAR RECEPCIÓN</button>`:'');
+}
+async function confirmarRecepcion(){
+ const proveedor=$('proveedor').value.trim();if(!proveedor){alert('Pon el proveedor');return;}
+ const total=recItems.reduce((a,i)=>a+i.cantidad*i.costo,0);
+ const metodo=$('recMetodo').value;
+ const pagado=metodo=='credito'?0:+$('recPagado').value||0;
+ const {data:rec,error}=await sb.from('recepciones').insert({tienda_id:tienda(),
+  usuario_id:usuario.id,proveedor,total,pagado,metodo_pago:metodo}).select().single();
+ if(error){alert('Error: '+error.message);return;}
+ for(const i of recItems){
+  let pid=i.producto_id;
+  if(!pid){
+   const r=await sb.from('productos').insert({nombre:i.nombre,precio:i.precio_venta,costo:i.costo}).select().single();
+   pid=r.data.id;
+   await sb.from('stock').insert([{tienda_id:1,producto_id:pid,cantidad:0},{tienda_id:2,producto_id:pid,cantidad:0}]);
+  }else{
+   const p=productos.find(x=>x.id==pid);
+   await sb.from('productos').update({precio:i.precio_venta,costo:i.costo}).eq('id',pid);
+   if(p&&(p.precio!=i.precio_venta||p.costo!=i.costo))
+    await sb.from('cambios_precio').insert({producto_id:pid,usuario_id:usuario.id,tienda_id:tienda(),
+     precio_anterior:p.precio,precio_nuevo:i.precio_venta,costo_anterior:p.costo,costo_nuevo:i.costo});
+  }
+  await sb.from('recepcion_items').insert({recepcion_id:rec.id,producto_id:pid,nombre:i.nombre,
+   cantidad:i.cantidad,costo:i.costo,precio_venta:i.precio_venta});
+  const {data:st}=await sb.from('stock').select('*').eq('tienda_id',tienda()).eq('producto_id',pid).single();
+  await sb.from('stock').upsert({tienda_id:tienda(),producto_id:pid,cantidad:(+st?.cantidad||0)+i.cantidad});
+ }
+ if(pagado>0)await sb.from('caja_mov').insert({tienda_id:tienda(),usuario_id:usuario.id,
+  tipo:'egreso',concepto:'Recepción '+proveedor,monto:pagado,metodo_pago:metodo});
+ recItems=[];$('msg').textContent='Recepción registrada: '+proveedor+' '+bs(total)+', pagado '+bs(pagado);
+ cargar();
+}
+
+/* FIADOS */
+async function vistaFiados(){
+ const {data:clientes}=await sb.from('clientes').select('*').order('nombre');
+ const {data:ventas}=await sb.from('ventas').select('*').eq('metodo_pago','fiado');
+ const {data:pagos}=await sb.from('pagos_fiado').select('*');
+ $('vista').innerHTML=`<div class="card"><h3>Fiados</h3>
+ ${(clientes||[]).map(c=>{
+  const debe=(ventas||[]).filter(v=>v.cliente_id==c.id).reduce((a,v)=>a+ +v.total,0)
+   -(pagos||[]).filter(p=>p.cliente_id==c.id).reduce((a,p)=>a+ +p.monto,0);
+  return `<div class="item"><span>${esc(c.nombre)}</span><b>${bs(debe)}</b>
+  ${debe>0?`<button onclick="pagarFiado(${c.id},'${esc(c.nombre)}')">Registrar pago</button>`:''}</div>`;
+ }).join('')||'Sin clientes'}</div>`;
+}
+async function pagarFiado(id,nombre){
+ const monto=parseFloat(prompt('¿Cuánto pagó '+nombre+'?'));if(!monto)return;
+ await sb.from('pagos_fiado').insert({cliente_id:id,tienda_id:tienda(),monto});
+ $('msg').textContent='Pago registrado: '+nombre+' '+bs(monto);cargar();
+}
+
+/* ENVASES */
+async function vistaEnvases(){
+ const {data}=await sb.from('envases_mov').select('*').order('created_at',{ascending:false});
+ const {data:clientes}=await sb.from('clientes').select('*');
+ const nombre=id=>(clientes||[]).find(c=>c.id==id)?.nombre||'Sin nombre';
+ $('vista').innerHTML=`<div class="card"><h3>Envases - Tienda ${tienda()}</h3>
+ <button onclick="movEnvase('prestado')">Prestar envase</button>
+ <button class="claro" onclick="movEnvase('devuelto')">Devolvió envase</button>
+ ${(data||[]).slice(0,30).map(m=>`<div class="item">
+ <span>${new Date(m.created_at).toLocaleString()} - ${esc(nombre(m.cliente_id))}</span>
+ <span>${m.tipo} x ${m.cantidad}</span><b>${bs(m.garantia)}</b></div>`).join('')||'<p>Sin movimientos</p>'}
+ </div>`;
+}
+async function movEnvase(tipo){
+ const nombre=prompt('Nombre del cliente:');if(!nombre)return;
+ const cantidad=parseInt(prompt('¿Cuántos envases?','1'));if(!cantidad)return;
+ const garantia=parseFloat(prompt('Garantía Bs:','0')||0);
+ let {data}=await sb.from('clientes').select('*').ilike('nombre',nombre).limit(1);
+ let cid=data?.[0]?.id;
+ if(!cid){const r=await sb.from('clientes').insert({nombre}).select().single();cid=r.data.id;}
+ await sb.from('envases_mov').insert({tienda_id:tienda(),cliente_id:cid,tipo,cantidad,garantia});
+ cargar();
+}
+
+/* CAJA */
+async function vistaCaja(){
+ const ini=new Date();ini.setHours(0,0,0,0);
+ const {data:ventas}=await sb.from('ventas').select('*').eq('tienda_id',tienda()).gte('created_at',ini.toISOString());
+ const {data:movs}=await sb.from('caja_mov').select('*').eq('tienda_id',tienda()).gte('created_at',ini.toISOString()).order('created_at',{ascending:false});
+ const ef=(ventas||[]).filter(v=>v.metodo_pago=='efectivo').reduce((a,v)=>a+ +v.total,0);
+ const qr=(ventas||[]).filter(v=>v.metodo_pago=='qr').reduce((a,v)=>a+ +v.total,0);
+ const eg=(movs||[]).filter(m=>m.tipo=='egreso').reduce((a,m)=>a+ +m.monto,0);
+ const ap=(movs||[]).filter(m=>m.tipo=='apertura').reduce((a,m)=>a+ +m.monto,0);
+ $('vista').innerHTML=`<div class="kpis">
+ <div class="kpi">Efectivo vendido hoy<b>${bs(ef)}</b></div>
+ <div class="kpi">QR hoy<b>${bs(qr)}</b></div>
+ <div class="kpi">Salió de caja hoy<b>${bs(eg)}</b></div>
+ <div class="kpi">Debe haber en caja<b>${bs(ap+ef-eg)}</b>apertura ${bs(ap)}</div></div>
+ <div class="card"><h3>Caja - Tienda ${tienda()}</h3>
+ <button onclick="movCaja('apertura')">Apertura de caja</button>
+ <button class="claro" onclick="movCaja('egreso')">Registrar gasto</button>
+ ${(movs||[]).map(m=>`<div class="item"><span>${new Date(m.created_at).toLocaleTimeString()} - ${esc(m.concepto)}</span>
+ <span>${m.tipo}</span><b>${bs(m.monto)}</b></div>`).join('')||'<p>Sin movimientos hoy</p>'}
+ </div>`;
+}
+async function movCaja(tipo){
+ const concepto=tipo=='apertura'?'Apertura':prompt('¿En qué se gastó?');if(!concepto)return;
+ const monto=parseFloat(prompt('Monto Bs:'));if(!monto)return;
+ await sb.from('caja_mov').insert({tienda_id:tienda(),usuario_id:usuario.id,tipo,concepto,monto});
  cargar();
 }
 function escuchar(){
- sb.channel('cambios')
-  .on('postgres_changes',{event:'*',schema:'public',table:'ventas'},()=>cargar())
-  .on('postgres_changes',{event:'*',schema:'public',table:'stock'},()=>cargar())
-  .on('postgres_changes',{event:'*',schema:'public',table:'productos'},()=>cargar())
-  .subscribe();
+ const ch=sb.channel('cambios');
+ ['ventas','stock','productos','recepciones','caja_mov','pagos_fiado','envases_mov']
+ .forEach(t=>ch.on('postgres_changes',{event:'*',schema:'public',table:t},()=>cargar()));
+ ch.subscribe();
 }
 </script></body></html>
