@@ -2084,4 +2084,54 @@ saltarBarrasIA=function(n){
  _agregarV626(n);
 };
 </script>
+ <script>
+/* ===== varios codigos en un producto + escanear cualquiera ===== */
+guardarBarrasIA=function(n){
+ const nombre=$('facProd'+n)?.value.trim();
+ const barras=($('barrasExistente'+n)?.value||'').trim();
+ const err=$('errorBarras'+n);
+ if(!barras){err.innerHTML='<p style="color:red">⚠️ Escanea o escribe el código, o toca "Ahora no"</p>';return;}
+ const p=productos.find(x=>x.nombre==nombre);
+ const codigosDe=x=>[x.codigo_barras,x.codigoBarras,x.barras,x.codigo,...(x.codigos_barras||[])].filter(Boolean).map(String);
+ if(productos.some(x=>x.nombre!=nombre&&codigosDe(x).includes(barras))){
+  err.innerHTML='<p style="color:red">⚠️ Ese código ya lo tiene otro producto</p>';return;}
+ if(p){
+  p.codigos_barras=[...new Set([...(p.codigos_barras||[]),barras])];
+  if(!p.codigo_barras){p.codigo_barras=barras;p.codigoBarras=barras;p.barras=barras;p.codigo=barras;}
+  localStorage.setItem('productos',JSON.stringify(productos));
+  if(typeof guardarDatos=='function')guardarDatos();
+  $('formBarras'+n).innerHTML=`<div class="card" style="border:2px solid green">
+  <b>✅ Código guardado en ${esc(nombre)}</b>
+  <p>Códigos de este producto: ${p.codigos_barras.join(' · ')}</p>
+  <p>¿Otro sabor con otro código? Escanéalo:</p>
+  <input id="barrasExistente${n}" type="text" inputmode="numeric" placeholder="Ej: el de Sprite o Fanta" style="width:100%">
+  <div id="errorBarras${n}"></div>
+  <button class="verde" onclick="guardarBarrasIA(${n})">GUARDAR ESTE CÓDIGO TAMBIÉN</button>
+  <button class="gris" onclick="document.getElementById('formBarras'+${n}).remove();_agregarV626(${n})">Listo, agregar a recepción</button>
+  </div>`;
+  $('barrasExistente'+n).focus();
+ }
+};
+(function(){
+ const instalar=()=>{
+  if(!Array.isArray(productos)||productos._buscaMulti)return;
+  const findOrig=Array.prototype.find;
+  productos.find=function(cb){
+   const r=findOrig.call(this,cb);
+   if(r)return r;
+   for(const p of this){
+    for(const cod of (p.codigos_barras||[])){
+     const proxy=new Proxy(p,{get:(t,k)=>
+      ['codigo','codigo_barras','codigoBarras','barras'].includes(k)?cod:t[k]});
+     if(cb(proxy))return p;
+    }
+   }
+   return undefined;
+  };
+  productos._buscaMulti=true;
+ };
+ instalar();
+ setInterval(instalar,1000);
+})();
+</script>
 </body></html>
