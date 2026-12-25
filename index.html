@@ -1524,4 +1524,64 @@ agregarFactura=function(id,n,precioVenta,costoActual){
  _agregarFacturaOrig(id,n,precioVenta,costoActual);
 };
 </script>
+ <script>
+/* ===== PARCHE v6.8+v6.9: elegir producto por línea + fuera docena de 13 ===== */
+leerFactura=async function(input){const f=input.files[0];if(!f)return;
+ $('facturaResultado').innerHTML='<p>Leyendo factura, espera...</p>';
+ try{const r=await Tesseract.recognize(f,'spa');
+  const lineas=r.data.text.split('\n').map(l=>l.trim()).filter(l=>l);
+  const alias=JSON.parse(localStorage.getItem('aliasFactura')||'{}');
+  const unidades=JSON.parse(localStorage.getItem('unidadesPaquete')||'{}');
+  let html=`<datalist id="listaProdFac">${productos.map(p=>`<option value="${esc(p.nombre)}">`).join('')}</datalist>`,n=0;
+  lineas.forEach((l,i)=>{
+   const m=l.match(/([\d.,]+)\s*(?:PAQUETE|PAQUET|UNIDAD|CAJA|BULTO|FARDO)?\s*[x×*]\s*([\d.,]+)/i);
+   if(!m)return;
+   const nombreFac=lineas[i-1]||'';
+   const cantPaq=parseFloat(m[1].replace(',','.')),precioPaq=parseFloat(m[2].replace(',','.'));
+   let sugerido=alias[norm(nombreFac)]||'';
+   if(!sugerido){
+    const palabras=norm(nombreFac.replace(/^[A-Z0-9-]+\s*-\s*/,'')).split(/\s+/).filter(w=>w.length>2);
+    let mejor=null,pts0=0;
+    productos.forEach(p=>{let pts=0;palabras.forEach(w=>{if(norm(p.nombre).includes(w))pts+=w.length;});
+     if(pts>pts0){pts0=pts;mejor=p;}});
+    if(mejor&&pts0>=6)sugerido=mejor.nombre;}
+   const prodSug=productos.find(p=>p.nombre==sugerido);
+   n++;
+   html+=`<div class="card"><b>${esc(nombreFac)}</b><br>
+   <label>¿A qué producto del sistema corresponde?</label>
+   <input id="facProd${n}" list="listaProdFac" value="${esc(sugerido)}" placeholder="Escribe para buscar..." style="width:100%">
+   <small>${sugerido?'Sugerencia del sistema, cambiala si está mal':'No lo reconoció, elegilo vos'}</small><br>
+   <label>Paquetes</label><input id="facCant${n}" type="number" step="any" value="${cantPaq}">
+   <label>Unidades por paquete</label><input id="facUnid${n}" type="number" step="any" value="${prodSug&&unidades[prodSug.id]?unidades[prodSug.id]:1}">
+   <label>Precio por paquete Bs</label><input id="facPrec${n}" type="number" step="any" value="${precioPaq}">
+   <input type="hidden" id="facNombre${n}" value="${esc(nombreFac)}">
+   <button class="verde" onclick="agregarFacturaSel(${n})">+ Agregar a recepción</button></div>`;
+  });
+  html+=`<details><summary>Ver lo que leyó de la foto</summary><pre style="white-space:pre-wrap">${esc(r.data.text)}</pre></details>`;
+  $('facturaResultado').innerHTML=html+(n?'':'<p>⚠️ No leyó líneas cantidad x precio. Mira abajo lo que leyó.</p>');
+ }catch(e){$('facturaResultado').innerHTML='<p>⚠️ No se pudo leer: '+esc(e.message)+'</p>';}};
+function agregarFacturaSel(n){
+ const nombre=$('facProd'+n).value.trim();
+ const p=productos.find(x=>x.nombre==nombre);
+ if(!p)return aviso('⚠️ Elegí el producto','Ese nombre no está en el sistema. Escribilo y elegí de la lista.');
+ const paq=+$('facCant'+n).value||0,porPaq=+$('facUnid'+n).value||1,precioPaq=+$('facPrec'+n).value||0;
+ const cant=paq*porPaq,costoUnit=precioPaq/porPaq;
+ const alias=JSON.parse(localStorage.getItem('aliasFactura')||'{}');
+ alias[norm($('facNombre'+n).value)]=p.nombre;localStorage.setItem('aliasFactura',JSON.stringify(alias));
+ const un=JSON.parse(localStorage.getItem('unidadesPaquete')||'{}');
+ un[p.id]=porPaq;localStorage.setItem('unidadesPaquete',JSON.stringify(un));
+ recItems.push({producto_id:p.id,nombre:p.nombre,categoria:p.categoria||'VARIOS',cantidad:cant,otra:0,costo:costoUnit,precio_venta:p.precio});
+ dibujarRec();
+ aviso('✓ AGREGADO',p.nombre+' x '+cant+' a costo '+bs(costoUnit)
+  +(Math.abs(costoUnit-p.costo)>0.01?'. OJO: antes costaba '+bs(p.costo):'. Coincide con el costo actual.')
+  +'. Ya quedó aprendido para la próxima factura.');
+}
+setInterval(()=>{
+ document.querySelectorAll('h3').forEach(h=>{
+  if(!h.textContent.includes('Docena de 13'))return;
+  let el=h;
+  while(el&&!(el.tagName=='H3'&&el!==h)){const sig=el.nextElementSibling;el.remove();el=sig;}
+ });
+},800);
+</script>
 </body></html>
