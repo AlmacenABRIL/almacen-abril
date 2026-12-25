@@ -117,25 +117,26 @@ function vistaInicio(){
 /* VENDER: sin stock visible, sin aviso de poco stock, nunca bloquea por stock */
 function vistaVender(){
  const cats=['TODAS',...new Set(productos.map(p=>p.categoria||'VARIOS'))];
- $('vista').innerHTML=`<div class="grid">
- <section class="card"><input id="buscar" placeholder="Buscar por nombre o código..." oninput="dibujarProductos()">
- <div class="cats">${cats.map(c=>`<button class="${catSel==c?'activo':''}" onclick="catSel='${c}';vistaVender()">${c}</button>`).join('')}</div>
- <p><button class="claro" onclick="escanear()">Escanear código con cámara</button>
- <button class="claro" onclick="crearProductoVenta()">+ Producto nuevo</button></p>
- <div id="productos"></div></section>
- <aside class="card"><h3>Venta actual</h3><div id="carrito"></div>
- <div class="total">Total: <span id="total"></span></div>
- <div class="pagos">
- <button onclick="confirmarVenta('efectivo')">Efectivo</button>
- <button onclick="confirmarVenta('qr')">QR</button>
- <button onclick="confirmarVenta('tarjeta')">Tarjeta</button>
- <button onclick="confirmarVenta('fiado')">Fiado</button></div><br>
- <button class="gris" onclick="carrito=[];dibujarCarrito()">Cancelar venta</button>
- </aside></div>`;
+catSel='TODAS';
+$('vista').innerHTML=`<div class="grid">
+<section class="card"><input id="buscar" placeholder="Buscar por nombre o código..." oninput="dibujarProductos()">
+<p><button class="claro" onclick="escanear()">Escanear código con cámara</button>
+<button class="claro" onclick="crearProductoVenta()">+ Producto nuevo</button></p>
+<aside class="card"><h3>Venta actual</h3><div id="carrito"></div>
+<div class="total">Total: <span id="total"></span></div>
+<div class="pagos">
+<button onclick="confirmarVenta('efectivo')">Efectivo</button>
+<button onclick="confirmarVenta('qr')">QR</button>
+<button onclick="confirmarVenta('tarjeta')">Tarjeta</button>
+<button onclick="confirmarVenta('fiado')">Fiado</button></div><br>
+<button class="gris" onclick="carrito=[];dibujarCarrito()">Cancelar venta</button>
+</aside>
+<div id="productos"></div></section></div>`;
  dibujarProductos();
 }
 function dibujarProductos(){
  const q=($('buscar')?.value||'').toLowerCase();
+ if(!q){$('productos').innerHTML='<p><small>Escribe arriba para buscar un producto.</small></p>';return;}
  const lista=productos.filter(p=>(catSel=='TODAS'||(p.categoria||'VARIOS')==catSel)
   &&(p.nombre.toLowerCase().includes(q)||(p.codigo||'').includes(q)));
  $('productos').innerHTML=lista.slice(0,300).map(p=>`<button class="prod" onclick="agregar(${p.id})">
