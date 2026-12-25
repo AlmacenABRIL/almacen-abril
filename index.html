@@ -2273,4 +2273,19 @@ vistaCompras=async function(dias=7){
  $('vista').innerHTML=html;
 };
 </script>
+ <script>
+/* ===== meter pestañas en Informes sí o sí ===== */
+setInterval(()=>{
+ const v=$('vista');
+ if(!v)return;
+ if(!v.innerHTML.includes('Mandar informe a WhatsApp'))return;
+ if(document.getElementById('tabsInf'))return;
+ const d=document.createElement('div');
+ d.id='tabsInf';
+ d.innerHTML=`<p>
+ <button class="verde" onclick="vistaInformes()">🧾 Ventas</button>
+ <button class="claro" onclick="vistaCompras()">📦 Compras</button></p>`;
+ v.prepend(d);
+},400);
+</script>
 </body></html>
