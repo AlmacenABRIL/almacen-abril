@@ -1881,4 +1881,15 @@ importarJSONIA=function(){
  $('facturaResultado').innerHTML=html;
 };
 </script>
+ <script>
+/* ===== PARCHE v6.20: la caja IA espera a que exista la pantalla ===== */
+setInterval(()=>{
+ if($('cajaIA')||!$('facturaResultado'))return;
+ const caja=document.createElement('div');caja.className='card';caja.id='cajaIA';
+ caja.innerHTML=`<b>📋 Pegar factura interpretada por IA</b>
+ <textarea id="jsonIA" rows="5" style="width:100%" placeholder="Pega aquí el bloque que te dio la IA"></textarea>
+ <button class="verde" onclick="importarJSONIA()">VER PREVIA →</button>`;
+ $('facturaResultado').parentNode.insertBefore(caja,$('facturaResultado'));
+},800);
+</script>
 </body></html>
