@@ -1439,4 +1439,28 @@ document.addEventListener('keydown',e=>{
  if($('buscar')){$('buscar').value='';dibujarProductos();$('buscar').focus();}
 },true);
 </script>
+<script>
+/* ===== PARCHE v6.5: logo ABRIL fijo en todos los equipos ===== */
+function logoHTML(grande){
+ return `<div style="background:#fff;border-radius:10px;padding:${grande?'14px 22px':'6px 12px'};line-height:1;text-align:center;display:inline-block">
+ <div style="color:#ff6a00;font-weight:900;font-size:${grande?'54px':'30px'};letter-spacing:2px;font-family:Nunito,Arial,sans-serif">ABRIL</div>
+ <div style="color:#111;font-size:${grande?'15px':'9px'};letter-spacing:${grande?'8px':'4px'};font-weight:700;font-family:Nunito,Arial,sans-serif">MICROMERCADO</div></div>`;
+}
+pintarLogo=function(){
+ const header=document.querySelector('header');if(!header)return;
+ if(document.getElementById('logoFijo'))return;
+ const viejo=document.querySelector('header .logoImg');if(viejo)viejo.style.display='none';
+ const d=document.createElement('div');d.id='logoFijo';d.style.order='-1';
+ d.innerHTML=logoHTML(false);header.prepend(d);
+ const titulo=header.querySelector('b');if(titulo)titulo.style.display='none';
+};
+const _imprimirOrig=imprimirTicket;
+imprimirTicket=function(){const v=window._ultimaVenta;if(!v)return;
+ $('ticket').innerHTML=`<div style="text-align:center">${logoHTML(true)}</div>
+ <p style="text-align:center">${v.fecha.toLocaleString()} · Tienda ${tienda()}</p>
+ <table style="width:100%">${v.items.map(i=>`<tr><td>${esc(i.nombre)} x${i.cantidad}</td><td>${bs(i.cantidad*i.precioFinal)}</td></tr>`).join('')}</table>
+ <h3>Total: ${bs(v.total)} (${v.metodo})</h3><p>Gracias por su compra</p>`;
+ window.print();};
+setInterval(pintarLogo,800);
+</script>
 </body></html>
