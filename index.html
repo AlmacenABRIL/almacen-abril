@@ -1916,4 +1916,22 @@ importarJSONIA=function(){
  $('facturaResultado').innerHTML=aviso+$('facturaResultado').innerHTML;
 };
 </script>
+ <script>
+/* ===== PARCHE v6.22: producto nuevo se crea solo si confirmas ===== */
+const _agregarFacturaSelOrig2=agregarFacturaSel;
+agregarFacturaSel=function(n){
+ const nombre=$('facProd'+n)?.value.trim();
+ if(nombre&&!productos.some(p=>p.nombre==nombre)){
+  const venta=prompt(`El producto "${nombre}" NO existe en tu inventario.\n\n¿A qué precio lo vas a VENDER? (Bs)`);
+  if(!venta||isNaN(+venta)){alert('No se creó, no se agregó a recepción');return;}
+  if(!confirm(`¿Crear "${nombre}" con precio de venta Bs ${(+venta).toFixed(2)}?`))return;
+  const nuevo={id:Date.now(),nombre,stock:0,costo:0,precio_venta:+venta};
+  productos.push(nuevo);
+  localStorage.setItem('productos',JSON.stringify(productos));
+  if(typeof guardarDatos=='function')guardarDatos();
+  alert('Producto creado ✅ Ahora se agrega a recepción');
+ }
+ _agregarFacturaSelOrig2(n);
+};
+</script>
 </body></html>
