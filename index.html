@@ -1848,4 +1848,37 @@ leerFactura=async function(input){const f=input.files[0];if(!f)return;
   $('facturaResultado').innerHTML=html+(n?'':'<p>⚠️ No leyó líneas de productos. Mira abajo lo que leyó.</p>');
  }catch(e){$('facturaResultado').innerHTML='<p>⚠️ No se pudo leer: '+esc(e.message)+'</p>';}};
 </script>
+ <script>
+/* ===== PARCHE v6.19: importar factura interpretada por IA ===== */
+document.addEventListener('DOMContentLoaded',()=>{
+ const destino=$('facturaResultado');if(!destino)return;
+ const caja=document.createElement('div');caja.className='card';
+ caja.innerHTML=`<b>📋 Pegar factura interpretada por IA</b>
+ <textarea id="jsonIA" rows="5" style="width:100%" placeholder="Pega aquí el bloque que te dio la IA"></textarea>
+ <button class="verde" onclick="importarJSONIA()">VER PREVIA →</button>`;
+ destino.parentNode.insertBefore(caja,destino);
+});
+importarJSONIA=function(){
+ let datos;
+ try{const txt=$('jsonIA').value.match(/\[[\s\S]*\]/)[0];datos=JSON.parse(txt);}
+ catch(e){alert('Eso no se pudo leer. Pega el bloque completo, desde [ hasta ]');return;}
+ const alias=JSON.parse(localStorage.getItem('aliasFactura')||'{}');
+ const unidades=JSON.parse(localStorage.getItem('unidadesPaquete')||'{}');
+ let html=`<datalist id="listaProdFac">${productos.map(p=>`<option value="${esc(p.nombre)}">`).join('')}</datalist>`;
+ datos.forEach((d,i)=>{
+  const n=i+1;
+  const sugerido=alias[norm(d.factura||'')]||d.producto||'';
+  const prodSug=productos.find(p=>p.nombre==sugerido);
+  html+=`<div class="card"><b>${esc(d.factura||d.producto||'')}</b><br>
+  <label>¿A qué producto del sistema corresponde?</label>
+  <input id="facProd${n}" list="listaProdFac" value="${esc(sugerido)}" placeholder="Escribe para buscar..." style="width:100%">
+  <label>Cajas / paquetes</label><input id="facCant${n}" type="number" step="any" value="${d.paquetes||1}">
+  <label>Unidades por paquete</label><input id="facUnid${n}" type="number" step="any" value="${d.unidades||(prodSug&&unidades[prodSug.id])||1}">
+  <label>Precio por paquete Bs</label><input id="facPrec${n}" type="number" step="any" value="${(+d.precio_paquete||0).toFixed(2)}">
+  <input type="hidden" id="facNombre${n}" value="${esc(d.factura||'')}">
+  <button class="verde" onclick="agregarFacturaSel(${n})">+ Agregar a recepción</button></div>`;
+ });
+ $('facturaResultado').innerHTML=html;
+};
+</script>
 </body></html>
