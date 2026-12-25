@@ -2407,12 +2407,23 @@ window.vistaCompras=async function(dias=30){
     <span style="text-align:right"><b>${fmt(i.cantidad*i.costo)}</b></span></div>`).join('')+
    `<div style="text-align:right;margin-top:10px;font-size:17px">
     Total <b>${fmt(r.total)}</b> · Pagado ${fmt(r.pagado)} · Debiendo <b>${fmt(Math.max(0,r.total-r.pagado))}</b></div>
+    ${r.total-r.pagado>0.01?`<p><button class="verde" onclick="marcarPagado('${r.id}',${r.total})">✅ Marcar pagado</button></p>`:''}
    </div>`;
   }
   $('vista').innerHTML=html;
  }catch(err){
   $('vista').innerHTML='<div class="card"><h3>⚠️ Error en Compras</h3><p>'+e(err.message||err)+'</p></div>';
  }
+};
+</script>
+ <script>
+/* ===== Marcar compra como pagada ===== */
+window.marcarPagado=async function(id,total){
+ if(!confirm('¿Marcar esta compra como PAGADA por Bs '+Number(total).toFixed(2)+'?'))return;
+ const {error}=await sb.from('recepciones').update({pagado:Number(total)}).eq('id',id);
+ if(error){alert('Error: '+error.message);return;}
+ alert('✅ Marcada como pagada');
+ vistaCompras(30);
 };
 </script>
 </body></html>
