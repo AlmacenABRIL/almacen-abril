@@ -1934,4 +1934,51 @@ agregarFacturaSel=function(n){
  _agregarFacturaSelOrig2(n);
 };
 </script>
+ <script>
+/* ===== PARCHE v6.25: crear producto con formulario, sin pop-ups ===== */
+agregarFacturaSel=function(n){
+ const fac=norm($('facNombre'+n)?.value||'');
+ const nombre=$('facProd'+n)?.value.trim();
+ const prod=norm(nombre||'');
+ const esSin=/s\/a|sin azucar|zero|cero/.test(fac);
+ const prodSin=/sin|cero|zero|s\/a/.test(prod);
+ const btn=document.querySelector(`button[onclick="agregarFacturaSel(${n})"]`);
+ const avisar=(msg)=>{
+  let d=$('avisoFac'+n);
+  if(!d){d=document.createElement('div');d.id='avisoFac'+n;btn.parentNode.appendChild(d);}
+  d.innerHTML=`<div class="card" style="border:2px solid red">⚠️ ${msg}</div>`;
+ };
+ if(esSin&&!prodSin&&fac)return avisar('La factura dice SIN AZÚCAR pero elegiste un producto normal. Cambia el nombre a uno sin azúcar.');
+ if(!esSin&&prodSin&&fac)return avisar('La factura es la normal pero elegiste el producto sin azúcar.');
+ if($('avisoFac'+n))$('avisoFac'+n).innerHTML='';
+ if(!nombre||productos.some(p=>p.nombre==nombre))return _agregarFacturaSelOrig2(n);
+ if($('formNuevo'+n))return;
+ const costoPaq=+($('facPrec'+n)?.value||0),unid=+($('facUnid'+n)?.value||1);
+ const costoUnid=unid?costoPaq/unid:0;
+ const tam=(nombre.match(/300|500|600|2\.0|2\.5|3\.0|1\.5|1\.0/)||[''])[0];
+ const ref=productos.find(p=>tam&&norm(p.nombre).includes(tam)&&!/sin|cero|zero|s\/a/.test(norm(p.nombre)));
+ const d=document.createElement('div');d.id='formNuevo'+n;
+ d.innerHTML=`<div class="card" style="border:2px solid orange">
+ <b>🆕 Producto nuevo: ${esc(nombre)}</b><br>
+ Te cuesta <b>Bs ${costoUnid.toFixed(2)}</b> por unidad${ref?`<br>La normal de ${tam} la vendes a Bs ${(+ref.precio_venta).toFixed(2)}`:''}
+ <label>Precio de venta Bs</label>
+ <input id="ventaNuevo${n}" type="number" step="any" value="${ref?ref.precio_venta:''}"
+  oninput="document.getElementById('ganNuevo${n}').textContent=(this.value-${costoUnid}).toFixed(2)">
+ <p>Ganancia por unidad: Bs <b id="ganNuevo${n}">${ref?(ref.precio_venta-costoUnid).toFixed(2):'0.00'}</b></p>
+ <button class="verde" onclick="crearProductoIA(${n},${costoUnid})">CREAR Y AGREGAR</button>
+ <button class="gris" onclick="document.getElementById('formNuevo'+${n}).remove()">Cancelar</button>
+ </div>`;
+ btn.parentNode.appendChild(d);
+};
+crearProductoIA=function(n,costoUnid){
+ const nombre=$('facProd'+n)?.value.trim();
+ const venta=+($('ventaNuevo'+n)?.value||0);
+ if(!venta){$('ventaNuevo'+n).focus();return;}
+ productos.push({id:Date.now(),nombre,stock:0,costo:costoUnid,precio_venta:venta});
+ localStorage.setItem('productos',JSON.stringify(productos));
+ if(typeof guardarDatos=='function')guardarDatos();
+ $('formNuevo'+n).remove();
+ _agregarFacturaSelOrig2(n);
+};
+</script>
 </body></html>
