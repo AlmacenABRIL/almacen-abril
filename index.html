@@ -281,33 +281,46 @@ async function cobrar(metodo){
 }
 
 /* INFORMES */
-async function vistaInformes(){
- const desde=new Date();desde.setDate(desde.getDate()-7);
- const {data:ventas}=await sb.from('ventas').select('*').gte('created_at',desde.toISOString()).order('created_at',{ascending:false});
- const v=ventas||[],hoy=new Date();hoy.setHours(0,0,0,0);
- const deHoy=v.filter(x=>new Date(x.created_at)>=hoy);
- const suma=a=>a.reduce((s,x)=>s+ +x.total,0);
- const porMetodo=m=>suma(deHoy.filter(x=>x.metodo_pago==m));
- const {data:items}=await sb.from('venta_items').select('nombre,cantidad,precio,costo,venta_id');
- const ids=new Set(deHoy.map(x=>x.id));
- const top={};(items||[]).filter(i=>ids.has(i.venta_id)).forEach(i=>top[i.nombre]=(top[i.nombre]||0)+ +i.cantidad);
- const ganancia=(items||[]).filter(i=>ids.has(i.venta_id)).reduce((s,i)=>s+(i.precio-i.costo)*i.cantidad,0);
- $('vista').innerHTML=`<div class="kpis">
- <div class="kpi">Ventas hoy<b>${bs(suma(deHoy))}</b>${deHoy.length} ventas</div>
- <div class="kpi">Tienda 1 hoy<b>${bs(suma(deHoy.filter(x=>x.tienda_id==1)))}</b></div>
- <div class="kpi">Tienda 2 hoy<b>${bs(suma(deHoy.filter(x=>x.tienda_id==2)))}</b></div>
- <div class="kpi">Ganancia hoy aprox.<b>${bs(ganancia)}</b></div>
- <div class="kpi">Últimos 7 días<b>${bs(suma(v))}</b>${v.length} ventas</div></div>
- <div class="card"><h3>Hoy por forma de pago</h3>
+async function vistaInformes(dias=7,desdeTxt='',hastaTxt=''){
+ let ini,fin;
+ if(desdeTxt&&hastaTxt){ini=new Date(desdeTxt+'T00:00:00');fin=new Date(hastaTxt+'T00:00:00');fin.setDate(fin.getDate()+1);}
+ else{fin=new Date();fin.setHours(0,0,0,0);fin.setDate(fin.getDate()+1);ini=new Date(fin);ini.setDate(ini.getDate()-dias);}
+ const {data}=await sb.from('ventas').select('*').gte('created_at',ini.toISOString()).lt('created_at',fin.toISOString()).order('created_at',{ascending:false});
+ const v=data||[];
+ const ids=v.map(x=>x.id);
+ let det=[];
+ if(ids.length){const r=await sb.from('venta_detalle').select('*').in('venta_id',ids);det=r.data||[];}
+ const suma=a=>a.reduce((s,x)=>s+Number(x.total||0),0);
+ const ganancia=det.reduce((s,d)=>s+(Number(d.precio)-Number(d.costo))*Number(d.cantidad),0);
+ const porMetodo=m=>suma(v.filter(x=>x.metodo_pago===m));
+ const top={};det.forEach(d=>{top[d.nombre]=(top[d.nombre]||0)+Number(d.cantidad)});
+ const f=x=>x.toISOString().slice(0,10);
+ const hasta=new Date(fin);hasta.setDate(hasta.getDate()-1);
+ $('vista').innerHTML=`<div class="card"><h3>Informes</h3>
+ <p><button class="claro" onclick="vistaInformes(1)">Hoy</button>
+ <button class="claro" onclick="vistaInformes(7)">Semana</button>
+ <button class="claro" onclick="vistaInformes(15)">Quincena</button>
+ <button class="claro" onclick="vistaInformes(30)">Mes</button></p>
+ <p>Desde <input type="date" id="infDesde" value="${f(ini)}">
+ Hasta <input type="date" id="infHasta" value="${f(hasta)}">
+ <button onclick="vistaInformes(0,document.getElementById('infDesde').value,document.getElementById('infHasta').value)">Ver</button></p></div>
+ <div class="kpis">
+ <div class="kpi">Ventas<b>${bs(suma(v))}</b></div>
+ <div class="kpi">Compras<b>${bs(0)}</b></div>
+ <div class="kpi">Ganancia<b>${bs(ganancia)}</b></div>
+ <div class="kpi">Nº ventas<b>${v.length}</b></div>
+ <div class="kpi">Tienda 1<b>${bs(suma(v.filter(x=>x.tienda_id==1)))}</b></div>
+ <div class="kpi">Tienda 2<b>${bs(suma(v.filter(x=>x.tienda_id==2)))}</b></div></div>
+ <div class="card"><h3>Por forma de pago</h3>
  <table><tr><td>Efectivo</td><td>${bs(porMetodo('efectivo'))}</td></tr>
  <tr><td>QR</td><td>${bs(porMetodo('qr'))}</td></tr>
  <tr><td>Tarjeta</td><td>${bs(porMetodo('tarjeta'))}</td></tr>
  <tr><td>Fiado</td><td>${bs(porMetodo('fiado'))}</td></tr></table></div>
- <div class="card"><h3>Lo más vendido hoy</h3>
- ${Object.entries(top).sort((a,b)=>b[1]-a[1]).slice(0,10).map(x=>`<div class="item"><span>${esc(x[0])}</span><b>${x[1]}</b></div>`).join('')||'Sin ventas hoy'}</div>
- <div class="card"><h3>Últimas ventas</h3><table>
+ <div class="card"><h3>Lo más vendido en el periodo</h3>
+ ${Object.entries(top).sort((a,b)=>b[1]-a[1]).slice(0,10).map(x=>`<div class="item"><span>${esc(x[0])}</span><b>${x[1]}</b></div>`).join('')||'Sin ventas en el periodo'}</div>
+ <div class="card"><h3>Ventas del periodo</h3><table>
  <tr><th>Fecha</th><th>Tienda</th><th>Pago</th><th>Total</th></tr>
- ${v.slice(0,30).map(x=>`<tr><td>${new Date(x.created_at).toLocaleString()}</td><td>${x.tienda_id}</td><td>${x.metodo_pago}</td><td>${bs(x.total)}</td></tr>`).join('')}
+ ${v.slice(0,50).map(x=>`<tr><td>${new Date(x.created_at).toLocaleString()}</td><td>${x.tienda_id}</td><td>${x.metodo_pago}</td><td>${bs(x.total)}</td></tr>`).join('')}
  </table></div>`;
 }
 
