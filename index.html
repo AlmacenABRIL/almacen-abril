@@ -1420,4 +1420,10 @@ confirmarRecepcion=async function(proveedor,efectivo,qr){await _confirmarRecOrig
  if(window._descProveedor>0){await sb.from('caja_mov').insert({tienda_id:tienda(),usuario_id:usuario.id,tipo:'ingreso',concepto:'Descuento proveedor '+proveedor,monto:window._descProveedor});
   window._descProveedor=0;}};
 </script>
+ <script>
+/* ===== PARCHE v6.2: sin botones de categoría, solo buscador ===== */
+(function(){const st=document.createElement('style');
+st.textContent='#cats{display:none!important}';
+document.head.appendChild(st);catSel='TODAS';})();
+</script>
  </body></html>
