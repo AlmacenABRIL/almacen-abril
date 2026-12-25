@@ -254,7 +254,7 @@ function confirmarVenta(metodo){
  <button onclick="cobrar('${metodo}')">CONFIRMAR VENTA</button>
  <button class="gris" onclick="cerrarModal()">Volver</button></div></div>`;
 }
-async function cobrar(metodo){
+let _cobrando=false;async function cobrar(metodo){if(_cobrando)return;_cobrando=true;setTimeout(()=>_cobrando=false,3000);
  let clienteId=null;
  if(metodo=='fiado'){
    clienteId=+$('clienteFiado').value;
@@ -289,7 +289,7 @@ async function vistaInformes(dias=7,desdeTxt='',hastaTxt=''){
  const v=data||[];
  const ids=v.map(x=>x.id);
  let det=[];
- if(ids.length){const r=await sb.from('venta_detalle').select('*').in('venta_id',ids);det=r.data||[];}
+ if(ids.length){const r=await sb.from('venta_items').select('*').in('venta_id',ids);det=r.data||[];}
  const suma=a=>a.reduce((s,x)=>s+Number(x.total||0),0);
  const ganancia=det.reduce((s,d)=>s+(Number(d.precio)-Number(d.costo))*Number(d.cantidad),0);
  const porMetodo=m=>suma(v.filter(x=>x.metodo_pago===m));
@@ -320,8 +320,54 @@ async function vistaInformes(dias=7,desdeTxt='',hastaTxt=''){
  ${Object.entries(top).sort((a,b)=>b[1]-a[1]).slice(0,10).map(x=>`<div class="item"><span>${esc(x[0])}</span><b>${x[1]}</b></div>`).join('')||'Sin ventas en el periodo'}</div>
  <div class="card"><h3>Ventas del periodo</h3><table>
  <tr><th>Fecha</th><th>Tienda</th><th>Pago</th><th>Total</th></tr>
- ${v.slice(0,50).map(x=>`<tr><td>${new Date(x.created_at).toLocaleString()}</td><td>${x.tienda_id}</td><td>${x.metodo_pago}</td><td>${bs(x.total)}</td></tr>`).join('')}
+ ${v.slice(0,50).map(x=>`<tr><td>${new Date(x.created_at).toLocaleString()}</td><td>${x.tienda_id}</td><td>${x.metodo_pago}</td><td>${bs(x.total)}</td><td><button class="claro" onclick="verVenta('${x.id}')">Ver</button></td></tr>`).join('')}
  </table></div>`;
+}
+ const PIN_ADMIN='1405';
+let _ventaActual=null,_itemsActuales=[];
+async function verVenta(id){
+ const {data:v}=await sb.from('ventas').select('*').eq('id',id).single();
+ const {data:items}=await sb.from('venta_items').select('*').eq('venta_id',id);
+ _ventaActual=v;_itemsActuales=items||[];
+ let h='<div id="modalVenta" style="position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;z-index:99"><div style="background:#fff;padding:20px;border-radius:12px;max-width:92vw;width:420px;max-height:90vh;overflow:auto">';
+ h+='<h3>Venta '+new Date(v.created_at).toLocaleString()+'</h3><p>'+v.metodo_pago+' · Total '+bs(v.total)+'</p><table>';
+ _itemsActuales.forEach(i=>{h+='<tr><td>'+i.nombre+'</td><td>x'+i.cantidad+'</td><td>'+bs(i.precio*i.cantidad)+'</td><td><button class="claro" onclick="devolverItem(\''+i.id+'\')">Devolver</button></td></tr>'});
+ h+='</table><div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap"><button onclick="enviarWhats()">WhatsApp</button><button class="claro" onclick="anularVenta()">Anular toda</button><button class="claro" onclick="cerrarVenta()">Cerrar</button></div></div></div>';
+ document.body.insertAdjacentHTML('beforeend',h);
+}
+function cerrarVenta(){document.getElementById('modalVenta')?.remove()}
+async function devolverStock(i,cant){
+ if(!i.producto_id)return;
+ const {data:s}=await sb.from('stock').select('cantidad').eq('tienda_id',_ventaActual.tienda_id).eq('producto_id',i.producto_id).maybeSingle();
+ await sb.from('stock').upsert({tienda_id:_ventaActual.tienda_id,producto_id:i.producto_id,cantidad:Number(s?.cantidad||0)+cant});
+}
+async function devolverItem(itemId){
+ if(prompt('PIN de administrador')!==PIN_ADMIN)return alert('PIN incorrecto');
+ const i=_itemsActuales.find(x=>x.id==itemId);
+ let cant=Number(prompt('¿Cuántas devuelve? Máximo '+i.cantidad,i.cantidad));
+ if(!cant||cant<1||cant>i.cantidad)return;
+ await devolverStock(i,cant);
+ if(cant==i.cantidad)await sb.from('venta_items').delete().eq('id',i.id);
+ else await sb.from('venta_items').update({cantidad:i.cantidad-cant}).eq('id',i.id);
+ const nuevoTotal=Number(_ventaActual.total)-Number(i.precio)*cant;
+ if(nuevoTotal<=0){await sb.from('ventas').delete().eq('id',_ventaActual.id);cerrarVenta()}
+ else{await sb.from('ventas').update({total:nuevoTotal}).eq('id',_ventaActual.id);cerrarVenta();verVenta(_ventaActual.id)}
+ vistaInformes();
+}
+async function anularVenta(){
+ if(prompt('PIN de administrador')!==PIN_ADMIN)return alert('PIN incorrecto');
+ if(!confirm('¿Anular toda la venta?'))return;
+ for(const i of _itemsActuales)await devolverStock(i,Number(i.cantidad));
+ await sb.from('venta_items').delete().eq('venta_id',_ventaActual.id);
+ await sb.from('ventas').delete().eq('id',_ventaActual.id);
+ cerrarVenta();vistaInformes();
+}
+function enviarWhats(){
+ let t='*Almacén Abril*\n'+new Date(_ventaActual.created_at).toLocaleString()+'\n';
+ _itemsActuales.forEach(i=>{t+=i.nombre+' x'+i.cantidad+' = Bs '+(i.precio*i.cantidad)+'\n'});
+ t+='*Total: Bs '+_ventaActual.total+'* ('+_ventaActual.metodo_pago+')';
+ let num=prompt('Número de WhatsApp (sin 591), o déjalo vacío para elegir contacto','');
+ window.open('https://wa.me/'+(num?'591'+num.replace(/\D/g,''):'')+'?text='+encodeURIComponent(t),'_blank');
 }
 
 /* PRODUCTOS: solo el dueño ve stock. Incluye importar el Excel limpio */
