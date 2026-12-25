@@ -1507,4 +1507,21 @@ function agregarFactura(id,n,precioVenta,costoActual){
   +(Math.abs(costoUnit-costoActual)>0.01?'. OJO: antes costaba '+bs(costoActual):'. Coincide con el costo actual.'));
 }
 </script>
+ <script>
+/* ===== PARCHE v6.7: el sistema recuerda cuántas unidades trae el paquete ===== */
+const _leerFacturaV66=leerFactura;
+leerFactura=async function(input){await _leerFacturaV66(input);
+ document.querySelectorAll('[id^="facUnid"]').forEach(el=>{
+  const btn=el.closest('.card')?.querySelector('button');if(!btn)return;
+  const m=btn.getAttribute('onclick')?.match(/agregarFactura\((\d+),/);if(!m)return;
+  const guardado=JSON.parse(localStorage.getItem('unidadesPaquete')||'{}')[m[1]];
+  if(guardado)el.value=guardado;});};
+const _agregarFacturaOrig=agregarFactura;
+agregarFactura=function(id,n,precioVenta,costoActual){
+ const porPaq=+$('facUnid'+n).value||1;
+ const mapa=JSON.parse(localStorage.getItem('unidadesPaquete')||'{}');
+ mapa[id]=porPaq;localStorage.setItem('unidadesPaquete',JSON.stringify(mapa));
+ _agregarFacturaOrig(id,n,precioVenta,costoActual);
+};
+</script>
 </body></html>
