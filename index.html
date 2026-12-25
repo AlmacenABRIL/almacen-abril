@@ -2233,4 +2233,53 @@ setInterval(()=>{
  document.body.appendChild(b);
 },800);
 </script>
+ <script>
+/* ===== Informes: pestañas Ventas / Compras ===== */
+setInterval(()=>{const b=document.getElementById('btnCompras');if(b)b.remove();},500);
+const _tabsInf=activa=>`<p>
+<button class="${activa=='ventas'?'verde':'claro'}" onclick="vistaInformes()">🧾 Ventas</button>
+<button class="${activa=='compras'?'verde':'claro'}" onclick="vistaCompras()">📦 Compras</button></p>`;
+const _vistaInformesOrig=vistaInformes;
+vistaInformes=async function(...a){
+ await _vistaInformesOrig(...a);
+ const v=$('vista');
+ if(v&&!v.innerHTML.includes('📦 Compras'))v.innerHTML=_tabsInf('ventas')+v.innerHTML;
+};
+vistaCompras=async function(dias=7){
+ let fin=new Date();fin.setHours(0,0,0,0);fin.setDate(fin.getDate()+1);
+ let ini=new Date(fin);ini.setDate(ini.getDate()-dias);
+ const {data,error}=await sb.from('recepciones').select('*')
+  .gte('created_at',ini.toISOString()).lt('created_at',fin.toISOString())
+  .order('created_at',{ascending:false});
+ if(error){$('vista').innerHTML=_tabsInf('compras')+'<div class="card">⚠️ '+esc(error.message)+'</div>';return;}
+ const recs=data||[];
+ let items=[];
+ if(recs.length){
+  const r=await sb.from('recepcion_items').select('*').in('recepcion_id',recs.map(x=>x.id));
+  items=r.data||[];
+ }
+ const tot=recs.reduce((s,x)=>s+Number(x.total||0),0);
+ const pag=recs.reduce((s,x)=>s+Number(x.pagado||0),0);
+ let html=_tabsInf('compras')+`<div class="card"><h3>📦 Compras</h3>
+ <p><button class="claro" onclick="vistaCompras(1)">Hoy</button>
+ <button class="claro" onclick="vistaCompras(7)">Semana</button>
+ <button class="claro" onclick="vistaCompras(15)">Quincena</button>
+ <button class="claro" onclick="vistaCompras(30)">Mes</button></p>
+ <div class="kpis">
+ <div class="kpi">Total comprado<b>${bs(tot)}</b></div>
+ <div class="kpi">Pagado<b>${bs(pag)}</b></div>
+ <div class="kpi">Debiendo<b>${bs(Math.max(0,tot-pag))}</b></div>
+ <div class="kpi">Nº compras<b>${recs.length}</b></div>
+ </div></div>`;
+ if(!recs.length)html+='<div class="card">No hay compras en este período.</div>';
+ for(const r of recs){
+  const its=items.filter(i=>i.recepcion_id==r.id);
+  html+=`<div class="card"><b>${esc(r.proveedor||'Sin proveedor')}</b> · Tienda ${r.tienda_id}<br>
+  ${new Date(r.created_at).toLocaleString()}<br>
+  Total <b>${bs(r.total)}</b> · Pagado ${bs(r.pagado)} · Debiendo ${bs(Math.max(0,r.total-r.pagado))}<br>`+
+  its.map(i=>`• ${esc(i.nombre)} × ${i.cantidad} a ${bs(i.costo)} = ${bs(i.cantidad*i.costo)}`).join('<br>')+'</div>';
+ }
+ $('vista').innerHTML=html;
+};
+</script>
 </body></html>
