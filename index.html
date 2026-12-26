@@ -2526,4 +2526,80 @@ window.abrirModal=function(html){
   main .grid:has(>aside.card){grid-template-columns:1fr 480px !important}
 }
 </style>
+ <script>
+/* ===== v7.0 PARTE 1: flechas, ir a ventas, pago, JSON flexible ===== */
+let _recRes=[],_recSel=-1,_recPago='efectivo';
+dibujarRecBuscar=function(){
+ const q=$('recBuscar').value.toLowerCase();
+ if(q.length<2){$('recResultados').innerHTML='';_recRes=[];return;}
+ _recRes=productos.filter(p=>p.nombre.toLowerCase().includes(q)).slice(0,8);
+ if(_recSel>=_recRes.length)_recSel=_recRes.length-1;
+ $('recResultados').innerHTML=_recRes.map((p,n)=>`<div class="item" style="${n==_recSel?'outline:3px solid #ffb300;background:#2a2a3d':''}"><span>${esc(p.nombre)}<br><small>${esc(p.categoria||'')}</small></span><button type="button" class="verde" onclick="elegirRec(${p.id})">Elegir</button></div>`).join('');
+};
+document.addEventListener('keydown',e=>{
+ if(document.activeElement?.id!='recBuscar'||!_recRes.length)return;
+ if(e.key=='ArrowDown'){e.preventDefault();_recSel=Math.min(_recSel+1,_recRes.length-1);dibujarRecBuscar();}
+ if(e.key=='ArrowUp'){e.preventDefault();_recSel=Math.max(_recSel-1,0);dibujarRecBuscar();}
+ if(e.key=='Enter'&&_recSel>=0){e.preventDefault();elegirRec(_recRes[_recSel].id);_recSel=-1;_recRes=[];$('recCantidad')?.focus();}
+});
+setInterval(()=>{
+ if($('proveedor')&&!$('btnIrVentas')){
+  const b=document.createElement('button');b.id='btnIrVentas';b.className='rosa';b.textContent='🛒 IR A VENTAS (la recepción queda guardada)';
+  b.onclick=()=>{localStorage.setItem('recProveedor',$('proveedor').value);localStorage.setItem('recItemsTmp',JSON.stringify(recItems));ir('vender');};
+  $('proveedor').parentNode.insertBefore(b,$('proveedor'));
+  if(!$('proveedor').value)$('proveedor').value=localStorage.getItem('recProveedor')||'';
+  if(!recItems.length){try{recItems=JSON.parse(localStorage.getItem('recItemsTmp')||'[]');if(recItems.length)dibujarRec();}catch(e){}}
+ }
+ if(tab=='vender'&&recItems.length&&$('vista')&&!$('btnVolverRec')){
+  const b=document.createElement('button');b.id='btnVolverRec';b.className='morado';
+  b.textContent='↩ VOLVER A RECEPCIÓN ('+recItems.length+' productos esperando)';
+  b.onclick=()=>ir('recepcionar');$('vista').prepend(b);
+ }
+},700);
+function setRecPago(m){_recPago=m;dibujarRec();}
+dibujarRec=function(){
+ if(!$('recLista'))return;
+ const total=recItems.reduce((a,i)=>a+i.cantidad*i.costo,0);
+ const ef=_recPago=='efectivo'?total:0,qr=_recPago=='qr'?total:0;
+ $('recLista').innerHTML=recItems.map((i,n)=>`<div class="item"><span>${esc(i.nombre)} x ${i.cantidad}<br>Costo ${bs(i.costo)} - Venta ${bs(i.precio_venta)}</span><b>${bs(i.cantidad*i.costo)}</b><button class="rojo" onclick="recItems.splice(${n},1);dibujarRec()">Quitar</button></div>`).join('')
+ +(recItems.length?`<div class="total">Total a pagar: ${bs(total)}</div><p><b>¿Cómo se paga?</b></p>
+ <div style="display:flex;gap:8px;flex-wrap:wrap">
+ <button class="${_recPago=='efectivo'?'verde':'gris'}" onclick="setRecPago('efectivo')">💵 EFECTIVO</button>
+ <button class="${_recPago=='qr'?'verde':'gris'}" onclick="setRecPago('qr')">📱 QR</button>
+ <button class="${_recPago=='ambos'?'verde':'gris'}" onclick="setRecPago('ambos')">EFECTIVO + QR</button>
+ <button class="${_recPago=='debiendo'?'verde':'gris'}" onclick="setRecPago('debiendo')">DEBIENDO</button></div>
+ ${_recPago=='ambos'?`<label>Efectivo Bs</label><input id="recEfVis" type="number" step="any" oninput="validarAmbos(${total})">
+ <label>QR Bs</label><input id="recQrVis" type="number" step="any" oninput="validarAmbos(${total})">
+ <div id="recPagoError" style="color:#ff5252;font-weight:800"></div>`:''}
+ <input type="hidden" id="recEfectivo" value="${ef}"><input type="hidden" id="recQR" value="${qr}">
+ <button class="verde" onclick="revisarRecepcion()">REVISAR Y CONFIRMAR RECEPCIÓN →</button>`:'');
+};
+function validarAmbos(total){
+ const ef=+$('recEfVis').value||0,qr=+$('recQrVis').value||0;
+ $('recEfectivo').value=ef;$('recQR').value=qr;
+ $('recPagoError').textContent=Math.abs(ef+qr-total)>0.01?('⚠️ Suma '+bs(ef+qr)+' y la factura es '+bs(total)+'. Revisa.'):'' ;
+}
+const _revisarRecOrig=revisarRecepcion;
+revisarRecepcion=function(){
+ if(_recPago=='ambos'){
+  const total=recItems.reduce((a,i)=>a+i.cantidad*i.costo,0);
+  const suma=(+$('recEfectivo').value||0)+(+$('recQR').value||0);
+  if(Math.abs(suma-total)>0.01)return aviso('⚠️ NO SUMA','Efectivo + QR = '+bs(suma)+' pero la factura es '+bs(total)+'. Corrige antes de guardar.');
+ }
+ _revisarRecOrig();
+};
+const _impIAorig=importarJSONIA;
+importarJSONIA=function(){
+ try{
+  const o=JSON.parse($('jsonIA').value.match(/[\[{][\s\S]*[\]}]/)[0]);
+  const arr=Array.isArray(o)?o:(o.items||o.productos||o.datos||[]);
+  const items=arr.map(d=>{const paq=+(d.paquetes||d.cantidad||d.cajas||1);
+   return {factura:d.factura||d.nombre||d.producto||'',producto:d.producto||d.nombre||d.factura||'',
+   paquetes:paq,unidades:+(d.unidades||d.unidades_por_paquete||1),
+   precio_paquete:+(d.precio_paquete||d.precio||d.costo||d.precio_unitario||(paq?(d.importe||0)/paq:0))};});
+  $('jsonIA').value=JSON.stringify({total_factura:+(o.total_factura||o.total||0),items});
+ }catch(e){}
+ _impIAorig();
+};
+</script>
 </body></html>
