@@ -2579,16 +2579,16 @@ function validarAmbos(total){
  $('recEfectivo').value=ef;$('recQR').value=qr;
  $('recPagoError').textContent=Math.abs(ef+qr-total)>0.01?('⚠️ Suma '+bs(ef+qr)+' y la factura es '+bs(total)+'. Revisa.'):'' ;
 }
-const _revisarRecOrig=revisarRecepcion;
+const _revisarRecV7=revisarRecepcion;
 revisarRecepcion=function(){
  if(_recPago=='ambos'){
   const total=recItems.reduce((a,i)=>a+i.cantidad*i.costo,0);
   const suma=(+$('recEfectivo').value||0)+(+$('recQR').value||0);
   if(Math.abs(suma-total)>0.01)return aviso('⚠️ NO SUMA','Efectivo + QR = '+bs(suma)+' pero la factura es '+bs(total)+'. Corrige antes de guardar.');
  }
- _revisarRecOrig();
+ _revisarRecV7();
 };
-const _impIAorig=importarJSONIA;
+const _impIAV7=importarJSONIA;
 importarJSONIA=function(){
  try{
   const o=JSON.parse($('jsonIA').value.match(/[\[{][\s\S]*[\]}]/)[0]);
@@ -2599,7 +2599,7 @@ importarJSONIA=function(){
    precio_paquete:+(d.precio_paquete||d.precio||d.costo||d.precio_unitario||(paq?(d.importe||0)/paq:0))};});
   $('jsonIA').value=JSON.stringify({total_factura:+(o.total_factura||o.total||0),items});
  }catch(e){}
- _impIAorig();
+ _impIAV7();
 };
 </script>
 </body></html>
