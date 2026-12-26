@@ -2501,4 +2501,20 @@ window.abrirModal=function(html){
   '<div style="background:#fff;color:#111;max-width:540px;width:100%;max-height:90vh;overflow:auto;border-radius:14px;padding:20px;font-family:sans-serif">'+html+'</div></div>';
 };
 </script>
+ <script>
+(function(){
+  var orig=window.cobrar, ocupado=false;
+  window.cobrar=async function(){
+    if(ocupado) return;
+    ocupado=true;
+    var b=document.getElementById('btnCobrar'), txt=b?b.textContent:'';
+    if(b){b.disabled=true;b.textContent='⏳ COBRANDO...';}
+    try{ await orig.apply(this,arguments); }
+    catch(e){ console.error(e); alert('⚠️ Error al cobrar: '+e.message); }
+    ocupado=false;
+    var b2=document.getElementById('btnCobrar');
+    if(b2){b2.disabled=false;b2.textContent=txt;}
+  };
+})();
+</script>
 </body></html>
