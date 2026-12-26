@@ -3748,4 +3748,97 @@ setInterval(()=>{
  b.onclick=()=>hacerRespaldoReal();
 },600);
 </script>
+ <script>
+/* v7.4.6 Excel segun informe: ventas o compras */
+function _esInformeCompras(){
+ const titulos=[...document.querySelectorAll('h1,h2,h3,div')]
+  .filter(e=>e.getBoundingClientRect().width>0&&
+   /^Informe de (ventas|compras)$/i.test(e.textContent.trim()));
+ if(titulos.length)
+  return /compras/i.test(titulos[titulos.length-1].textContent);
+ return /compras del periodo|total compras/i.test(document.body.innerText);
+}
+async function _excelComprasDetallado(){
+ const fechas=[...document.querySelectorAll('input[type="date"]')]
+  .map(i=>i.value).filter(Boolean);
+ const ini=fechas[0]?new Date(fechas[0]+'T00:00:00'):new Date(new Date().setHours(0,0,0,0));
+ const fin=fechas[1]?new Date(fechas[1]+'T23:59:59'):
+   new Date(new Date(ini).setHours(23,59,59,999));
+ const {data:compras,[STRIPPED] sb.from('compras').select('*')
+  .gte('created_at',ini.toISOString()).lte('created_at',fin.toISOString())
+  .order('created_at',{ascending:true});
+ if(error)throw new Error(error.message);
+ const ids=(compras||[]).map(c=>c.id);
+ let items=[];
+ if(ids.length){
+  const r=await sb.from('compra_items').select('*').in('compra_id',ids);
+  if(!r.error)items=r.data||[];
+ }
+ const total=(compras||[]).reduce((a,c)=>a+parseFloat(c.total||0),0);
+ let filas='';
+ (compras||[]).forEach(c=>{
+  const its=items.filter(i=>i.compra_id===c.id);
+  if(!its.length){
+   filas+=`<tr><td>${new Date(c.created_at).toLocaleString('es-BO')}</td>
+   <td>ALMACEN ABRIL ${c.tienda_id??''}</td>
+   <td>${c.proveedor??c.proveedor_nombre??''}</td>
+   <td>${c.metodo_pago??c.pago??''}</td><td></td><td></td><td></td><td></td>
+   <td>${parseFloat(c.total||0).toFixed(2)}</td></tr>`;
+  }
+  its.forEach(i=>{
+   const cant=parseFloat(i.cantidad??i.cant??1);
+   const costo=parseFloat(i.costo??i.costo_unitario??i.precio??i.precio_costo??0);
+   const sub=parseFloat(i.subtotal??i.total??cant*costo);
+   filas+=`<tr>
+   <td>${new Date(c.created_at).toLocaleString('es-BO')}</td>
+   <td>ALMACEN ABRIL ${c.tienda_id??''}</td>
+   <td>${c.proveedor??c.proveedor_nombre??i.proveedor??''}</td>
+   <td>${c.metodo_pago??c.pago??''}</td>
+   <td>${i.nombre??i.producto_nombre??i.producto??i.descripcion??i.producto_id??''}</td>
+   <td>${cant}</td><td>${costo.toFixed(2)}</td><td>${sub.toFixed(2)}</td>
+   <td>${parseFloat(c.total||0).toFixed(2)}</td></tr>`;
+  });
+ });
+ const html=`<html><head><meta charset="utf-8"></head><body>
+ <h2>ALMACÉN ABRIL - INFORME DE COMPRAS DETALLADO</h2>
+ <p>Desde: ${ini.toLocaleDateString('es-BO')} Hasta: ${fin.toLocaleDateString('es-BO')}</p>
+ <p><b>COMPRA TOTAL DEL PERIODO: Bs ${total.toFixed(2)}</b></p>
+ <table border="1"><tr>
+ <th>Fecha y hora</th><th>Tienda</th><th>Proveedor</th><th>Pago</th>
+ <th>Producto</th><th>Cant.</th><th>Costo unit.</th>
+ <th>Total línea</th><th>Total compra</th></tr>
+ ${filas}</table></body></html>`;
+ return {
+  blob:new Blob(['\ufeff'+html],{type:'application/vnd.ms-excel'}),
+  nombre:'informe-compras-detallado-'+ini.toISOString().slice(0,10)+'.xls'
+ };
+}
+async function _excelSegunInforme(){
+ return _esInformeCompras()?_excelComprasDetallado():_excelDetallado();
+}
+setInterval(()=>{
+ document.querySelectorAll('button').forEach(b=>{
+  const t=b.textContent.trim();
+  if(t.includes('DESCARGAR EXCEL')){
+   b.onclick=async()=>{
+    try{const {blob,nombre}=await _excelSegunInforme();
+     const a=document.createElement('a');
+     a.href=URL.createObjectURL(blob);a.download=nombre;a.click();
+    }catch(e){alert('Error Excel: '+e.message);}
+   };
+  }
+  if(t.includes('COMPARTIR EXCEL')){
+   b.onclick=async()=>{
+    try{const {blob,nombre}=await _excelSegunInforme();
+     const file=new File([blob],nombre,{type:'application/vnd.ms-excel'});
+     if(navigator.canShare&&navigator.canShare({files:[file]}))
+      await navigator.share({files:[file],title:nombre});
+     else{const a=document.createElement('a');
+      a.href=URL.createObjectURL(blob);a.download=nombre;a.click();}
+    }catch(e){alert('Error Excel: '+e.message);}
+   };
+  }
+ });
+},600);
+</script>
 </body></html>
