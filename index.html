@@ -3514,4 +3514,62 @@ setInterval(()=>{
  });
 },500);
 </script>
+ <script>
+/* v7.4.4 Excel detallado por producto */
+function _buscarVentasDetalle(){
+ let ventas=[];
+ function revisar(o){
+  if(!o||typeof o!=='object')return;
+  if(Array.isArray(o)&&o.length&&o[0]&&typeof o[0]==='object'&&
+     (o[0].fecha||o[0].date)&&(o[0].items||o[0].productos||o[0].detalle)){
+   if(o.length>ventas.length)ventas=o;
+  }
+  Object.values(o).forEach(revisar);
+ }
+ for(let i=0;i<localStorage.length;i++){
+  try{revisar(JSON.parse(localStorage.getItem(localStorage.key(i))));}catch(e){}
+ }
+ ['ventas','db','datos','estado','DB'].forEach(n=>{
+  try{if(window[n])revisar(window[n]);}catch(e){}
+ });
+ return ventas;
+}
+const _excelBlobAnterior=_excelBlob;
+_excelBlob=function(){
+ const ventas=_buscarVentasDetalle();
+ if(!ventas.length)return _excelBlobAnterior();
+ const fechas=[...document.querySelectorAll('input[type="date"]')]
+  .map(i=>i.value).filter(Boolean);
+ const desde=fechas[0]?new Date(fechas[0]+'T00:00:00'):null;
+ const hasta=fechas[1]?new Date(fechas[1]+'T23:59:59'):
+   (fechas[0]?new Date(fechas[0]+'T23:59:59'):null);
+ let html=`<html><head><meta charset="utf-8"></head><body>
+ <h2>ALMACÉN ABRIL - INFORME DE VENTAS DETALLADO</h2>
+ <table border="1"><tr>
+ <th>Fecha</th><th>Tienda</th><th>Pago</th><th>Producto</th>
+ <th>Cant.</th><th>Precio unit.</th><th>Total línea</th><th>Total venta</th></tr>`;
+ ventas.forEach(v=>{
+  const f=new Date(v.fecha||v.date);
+  if(desde&&f<desde)return;
+  if(hasta&&f>hasta)return;
+  const items=v.items||v.productos||v.detalle||[];
+  items.forEach(i=>{
+   const cant=parseFloat(i.cantidad??i.cant??i.qty??1);
+   const precio=parseFloat(i.precio??i.precioUnitario??i.precioVenta??0);
+   const sub=parseFloat(i.subtotal??i.total??cant*precio);
+   html+=`<tr><td>${f.toLocaleString('es-BO')}</td>
+   <td>${v.tienda??v.sucursal??''}</td>
+   <td>${v.pago??v.metodoPago??v.formaPago??''}</td>
+   <td>${i.nombre||i.producto||i.name||''}</td>
+   <td>${cant}</td><td>${precio.toFixed(2)}</td>
+   <td>${sub.toFixed(2)}</td><td>${parseFloat(v.total||0).toFixed(2)}</td></tr>`;
+  });
+ });
+ html+='</table></body></html>';
+ return {
+  blob:new Blob(['\ufeff'+html],{type:'application/vnd.ms-excel'}),
+  nombre:'informe-ventas-detallado-'+(fechas[0]||'hoy')+'.xls'
+ };
+};
+</script>
 </body></html>
