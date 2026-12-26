@@ -4103,20 +4103,22 @@ async function _excelComprasDetallado(){
 }
 </script>
  <script>
-/* diagnostico tablas v2 */
+/* diagnostico recepcion */
 (async()=>{
- const candidatas=['ventas','venta_items','compras','compra_items',
-  'ingresos','ingreso_items','entradas','entrada_items','pedidos',
-  'pedido_items','ordenes_compra','movimientos','productos',
-  'empleados','tiendas','clientes','proveedores','caja','fiados'];
- let existen=[],noExisten=[];
+ const candidatas=['recepciones','recepcion','recepcion_items',
+  'recepciones_items','compras_recepcion','ingreso_mercaderia',
+  'ingresos_mercaderia','entradas_mercaderia','movimientos_stock',
+  'stock_movimientos','kardex','inventario','ajustes_stock',
+  'transferencias','transferencia_items','gastos','pagos_proveedor'];
+ let existen=[];
  for(const t of candidatas){
   const r=await sb.from(t).select('*').limit(1);
-  if(r.error)noExisten.push(t);
-  else existen.push(t+' -> columnas: '+
+  if(!r.error)existen.push(t+' -> columnas: '+
    (r.data&&r.data[0]?Object.keys(r.data[0]).join(', '):'(vacia)'));
  }
- alert('TABLAS QUE EXISTEN:\n\n'+existen.join('\n\n'));
+ alert(existen.length?
+  'TABLAS QUE EXISTEN:\n\n'+existen.join('\n\n'):
+  'NINGUNA DE ESAS EXISTE');
 })();
 </script>
  </body></html>
