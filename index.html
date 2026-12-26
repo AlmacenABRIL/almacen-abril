@@ -2978,4 +2978,90 @@ function lineasTicket(modal){
   '------------------------------','¡Gracias por su compra!'];
 }
 </script>
+ <script>
+/* v7.3.2 orden informe + ticket de verdad */
+setInterval(()=>{
+ const tit=[...document.querySelectorAll('*')]
+  .find(e=>e.children.length===0&&e.textContent.trim()==='Ventas del periodo');
+ if(!tit)return;
+ let cont=tit.parentElement;
+ while(cont&&!(cont.textContent.includes('sin fiado')&&
+   cont.textContent.includes('Por forma de pago')))cont=cont.parentElement;
+ if(!cont||cont.dataset.ordenado)return;
+ const hijos=[...cont.children];
+ if(hijos.length<3)return;
+ cont.style.display='flex';cont.style.flexDirection='column';cont.style.gap='14px';
+ hijos.forEach(h=>{
+  const t=h.textContent;
+  h.style.order=t.includes('Ventas del periodo')?3:
+   t.includes('sin fiado')?2:
+   t.includes('Por forma de pago')?4:
+   t.includes('Lo más vendido')?5:1;
+ });
+ cont.dataset.ordenado='1';
+},600);
+
+function datosTicket(btn){
+ let m=btn.parentElement;
+ while(m&&!(m.textContent.includes('Anular toda')&&
+   /×|x\s*Bs/.test(m.textContent)))m=m.parentElement;
+ const lineas=(m?m.innerText:'').split('\n').map(s=>s.trim()).filter(Boolean);
+ const items=[];
+ for(let i=0;i<lineas.length;i++){
+  const mm=lineas[i].match(/([\d.,]+)\s*[×x]\s*Bs\s*([\d.,]+)\s*=\s*Bs\s*([\d.,]+)/);
+  if(mm)items.push({nombre:lineas[i-1]||'',cant:mm[1],precio:mm[2],sub:mm[3]});
+ }
+ return {
+  fecha:lineas.find(s=>/\d{2}\/\d{2}\/\d{4}/.test(s))||'',
+  pago:lineas.find(s=>/efectivo|qr|fiado/i.test(s)&&s.includes('Total'))||'',
+  items
+ };
+}
+function htmlTicket(d){
+ return `<div style="font-family:Arial;width:72mm;margin:auto;text-align:center">
+ <div style="font-size:34px">🛒</div>
+ <h2 style="margin:2px">ALMACÉN ABRIL</h2>
+ <div id="dirTicket"></div><hr>
+ <div>${d.fecha}</div><hr>
+ <table style="width:100%;font-size:13px;border-collapse:collapse">
+ <tr><th align="left">Producto</th><th>Cant</th><th>Precio unit.</th><th align="right">Total</th></tr>
+ ${d.items.map(i=>`<tr><td align="left">${i.nombre}</td><td>${i.cant}</td>
+ <td>Bs ${i.precio}</td><td align="right">Bs ${i.sub}</td></tr>`).join('')}
+ </table><hr>
+ <h3>${d.pago}</h3><p>¡Gracias por su compra!</p></div>`;
+}
+imprimirTicketInforme=function(modal){
+ const btn=document.getElementById('btnTicketInforme');
+ const w=window.open('','_blank','width=420,height=650');
+ w.document.write(htmlTicket(datosTicket(btn)));w.document.close();w.focus();w.print();
+};
+imagenTicketInforme=async function(modal){
+ const btn=document.getElementById('btnImagenInforme');
+ const d=datosTicket(btn);
+ const c=document.createElement('canvas');c.width=720;
+ c.height=340+d.items.length*56;
+ const x=c.getContext('2d');
+ x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
+ x.fillStyle='#000';x.textAlign='center';
+ x.font='52px Arial';x.fillText('🛒',360,66);
+ x.font='bold 40px Arial';x.fillText('ALMACÉN ABRIL',360,122);
+ x.font='24px Arial';x.fillText(d.fecha,360,164);
+ x.textAlign='left';x.font='bold 23px Arial';
+ x.fillText('Producto',28,216);x.fillText('Cant',360,216);
+ x.fillText('Precio unit.',430,216);x.fillText('Total',610,216);
+ x.font='23px Arial';
+ d.items.forEach((i,n)=>{const y=258+n*56;
+  x.fillText(i.nombre.slice(0,24),28,y);x.fillText(i.cant,370,y);
+  x.fillText('Bs '+i.precio,430,y);x.fillText('Bs '+i.sub,600,y);});
+ x.textAlign='center';x.font='bold 30px Arial';
+ x.fillText(d.pago,360,300+d.items.length*56);
+ c.toBlob(async blob=>{
+  const file=new File([blob],'ticket-almacen-abril.png',{type:'image/png'});
+  if(navigator.canShare&&navigator.canShare({files:[file]}))
+   await navigator.share({files:[file],title:'Ticket Almacén Abril'});
+  else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+   a.download='ticket-almacen-abril.png';a.click();}
+ },'image/png');
+};
+</script>
 </body></html>
