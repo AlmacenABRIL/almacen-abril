@@ -2455,4 +2455,43 @@ setInterval(()=>{
   btn.parentNode.insertBefore(d,btn);
 },400);
 </script>
+ <script>
+/* ===== AVISO de ingreso repetido v2 ===== */
+let _avisoDuplicadoOk='';
+document.addEventListener('click',function(e){
+  const btn=e.target.closest('button');
+  if(!btn) return;
+  if(!(btn.textContent||'').toLowerCase().includes('revisar y confirmar')) return;
+  try{
+    if(!recItems || !recItems.length) return;
+    const total=recItems.reduce((s,x)=>s+(+x.cantidad||0)*(+x.costo||0),0);
+    const huella=total.toFixed(2)+'|'+recItems.map(x=>x.nombre+'x'+x.cantidad).sort().join(',');
+    if(_avisoDuplicadoOk===huella) return;
+    // Juntar todas las compras posibles: variable global + localStorage
+    let todas=[];
+    [window.compras,window.historialCompras,window.comprasHoy,window.registros].forEach(a=>{ if(Array.isArray(a)) todas=todas.concat(a); });
+    for(let i=0;i<localStorage.length;i++){
+      try{
+        const data=JSON.parse(localStorage.getItem(localStorage.key(i)));
+        if(Array.isArray(data)) todas=todas.concat(data);
+        else if(data && Array.isArray(data.compras)) todas=todas.concat(data.compras);
+      }catch(_){}
+    }
+    let repetida=false;
+    for(const c of todas){
+      if(!c || typeof c!=='object') continue;
+      const s=JSON.stringify(c);
+      const totC=Number(c.total||c.monto||c.total_factura||c.importe||0);
+      const mismoProducto=recItems.every(x=>s.toLowerCase().includes(String(x.nombre).toLowerCase()));
+      const mismoTotal=Math.abs(totC-total)<0.01;
+      if(mismoProducto && mismoTotal) repetida=true;
+    }
+    if(repetida){
+      const seguir=confirm('⚠️ OJO: Ya metiste esta misma compra\nBs '+total.toFixed(2)+'\n'+recItems.map(x=>x.nombre+' x'+x.cantidad).join('\n')+'\n\n¿Seguro que es otra compra y no la misma repetida?');
+      if(!seguir){ e.stopPropagation(); e.preventDefault(); return; }
+      _avisoDuplicadoOk=huella;
+    }
+  }catch(err){ console.log('aviso duplicado',err); }
+},true);
+</script>
 </body></html>
