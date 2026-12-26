@@ -2867,4 +2867,77 @@ document.addEventListener('focusout',e=>{
  },true);
 });
 </script>
+ <script>
+/* v7.3 informe ordenado + imprimir ticket + imagen WhatsApp */
+function _buscarTexto(txt){
+ return [...document.querySelectorAll('h1,h2,h3,h4,b,div,span')]
+  .filter(e=>e.children.length<3&&e.textContent.trim()===txt)
+  .sort((a,b)=>a.textContent.length-b.textContent.length)[0];
+}
+setInterval(()=>{
+ /* 1. Subir Ventas del periodo debajo de los cuadros resumen */
+ const tit=_buscarTexto('Ventas del periodo');
+ const lab=[...document.querySelectorAll('*')].find(e=>
+   e.children.length===0&&e.textContent.trim().startsWith('Ventas (sin fiado)'));
+ if(tit&&lab){
+  const card=tit.closest('.card')||tit.parentElement;
+  const fila=lab.parentElement.parentElement;
+  if(card&&fila&&fila.nextElementSibling!==card)fila.after(card);
+ }
+ /* 2. Botones en el detalle de venta */
+ const modal=[...document.querySelectorAll('div')].find(e=>
+   e.textContent.includes('DETALLE DE VENTA')&&e.textContent.includes('Cerrar')&&
+   e.querySelector('table')&&e.getBoundingClientRect().width>300&&
+   e.getBoundingClientRect().width<900);
+ if(!modal||modal.querySelector('#btnTicketInforme'))return;
+ const d=document.createElement('div');
+ d.innerHTML=`<button id="btnTicketInforme" class="verde">🖨️ IMPRIMIR TICKET</button>
+ <button id="btnImagenInforme" style="background:#25d366;color:#fff">📸 ENVIAR IMAGEN A WHATSAPP</button>`;
+ const cerrar=[...modal.querySelectorAll('button')].find(b=>b.textContent.trim()==='Cerrar');
+ if(cerrar)cerrar.before(d);else modal.appendChild(d);
+ $('btnTicketInforme').onclick=()=>imprimirTicketInforme(modal);
+ $('btnImagenInforme').onclick=()=>imagenTicketInforme(modal);
+},700);
+
+function lineasTicket(modal){
+ const filas=[...modal.querySelectorAll('table tr')].slice(1).map(tr=>{
+  const c=[...tr.children].map(x=>x.textContent.trim());
+  return c[0]+'  x'+c[1]+'  '+c[2]+'  '+c[3];
+ });
+ const txt=modal.innerText.split('\n').map(s=>s.trim()).filter(Boolean);
+ const fecha=txt.find(s=>/\d{2}\/\d{2}\/\d{4}/.test(s))||'';
+ const pago=txt.find(s=>/Método de pago/i.test(s))||'';
+ const total=txt.find(s=>/^TOTAL/i.test(s))||'';
+ return ['ALMACÉN ABRIL','------------------------------',fecha,'',
+  'Producto  Cant  Precio  Subtotal',...filas,
+  '------------------------------',total,pago,'','¡Gracias por su compra!'];
+}
+function imprimirTicketInforme(modal){
+ const w=window.open('','_blank','width=400,height=600');
+ w.document.write(`<pre style="font-family:monospace;font-size:14px;width:72mm;white-space:pre-wrap">${
+  lineasTicket(modal).join('\n')}</pre>`);
+ w.document.close();w.focus();w.print();
+}
+async function imagenTicketInforme(modal){
+ const lineas=lineasTicket(modal);
+ const c=document.createElement('canvas');c.width=640;c.height=80+lineas.length*34;
+ const x=c.getContext('2d');
+ x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
+ x.fillStyle='#000';x.font='bold 26px monospace';
+ lineas.forEach((l,i)=>{
+  x.font=i===0||/^TOTAL/.test(l)?'bold 28px monospace':'22px monospace';
+  x.fillText(l.slice(0,42),24,54+i*34);
+ });
+ c.toBlob(async blob=>{
+  const file=new File([blob],'ticket-almacen-abril.png',{type:'image/png'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){
+   await navigator.share({files:[file],title:'Ticket Almacén Abril'});
+  }else{
+   const a=document.createElement('a');
+   a.href=URL.createObjectURL(blob);a.download='ticket-almacen-abril.png';a.click();
+   alert('Imagen descargada. Adjúntala en WhatsApp.');
+  }
+ },'image/png');
+}
+</script>
 </body></html>
