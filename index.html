@@ -3064,4 +3064,57 @@ imagenTicketInforme=async function(modal){
  },'image/png');
 };
 </script>
+ <script>
+/* v7.3.4 ticket corregido: productos + logo + direcciones */
+datosTicket=function(){
+ const btnA=[...document.querySelectorAll('button')]
+  .find(b=>b.textContent.includes('Anular toda')&&b.offsetParent);
+ let m=btnA;
+ for(let i=0;i<8&&m;i++){m=m.parentElement;
+  if(m&&m.textContent.includes('Devolver')&&m.textContent.includes('Anular'))break;}
+ const lineas=(m?m.innerText:'').split('\n').map(s=>s.trim()).filter(Boolean);
+ const items=[];
+ for(let i=0;i<lineas.length;i++){
+  const mm=lineas[i].match(/([\d.,]+)\s*[×x]\s*(?:Bs\s*)?([\d.,]+).*?Bs\s*([\d.,]+)/i);
+  if(mm){
+   let nombre='';
+   for(let j=i-1;j>=0;j--){
+    if(!/^\d{2}\/\d{2}\/\d{4}|Devolver|WhatsApp|Anular|Cerrar/.test(lineas[j])){
+     nombre=lineas[j];break;}
+   }
+   items.push({nombre,cant:mm[1],precio:mm[2],sub:mm[3]});
+  }
+ }
+ return {
+  fecha:(lineas.find(s=>/^Venta\s/i.test(s))||'').replace(/^Venta\s*/i,''),
+  pago:lineas.find(s=>/Total\s*Bs/i.test(s))||'',
+  items,lineas
+ };
+};
+htmlTicket=function(d){
+ const filas=d.items.length?d.items.map(i=>
+  `<tr><td align="left">${i.nombre}</td><td>${i.cant}</td>
+   <td>Bs ${i.precio}</td><td align="right">Bs ${i.sub}</td></tr>`).join('')
+  :`<tr><td colspan="4" align="left">${d.lineas.filter(s=>
+    !/WhatsApp|Anular|Cerrar|Devolver|IMPRIMIR|ENVIAR/.test(s)).join('<br>')}</td></tr>`;
+ return `<div style="font-family:Arial;width:72mm;margin:auto;text-align:center">
+ <img src="ICONO.jpg" style="width:58mm">
+ <div style="font-size:12px;line-height:1.35">
+ ALMACEN ABRIL 1. JUAN DE LA ROSA #322 (lado Bodegón)<br>
+ ALMACEN ABRIL 2. FELIX ARANIBAR<br>
+ (Casi rotonda El Cristo / Frente al surtidor El Cristo)<br>
+ <b>Pedidos: 78920901 - 65395460</b></div><hr>
+ <div>${d.fecha}</div><hr>
+ <table style="width:100%;font-size:13px;border-collapse:collapse">
+ <tr><th align="left">Producto</th><th>Cant</th><th>Precio unit.</th><th align="right">Total</th></tr>
+ ${filas}</table><hr>
+ <h3>${d.pago}</h3><p>¡Gracias por su compra!</p></div>`;
+};
+imprimirTicketInforme=function(){
+ const w=window.open('','_blank','width=420,height=650');
+ w.document.write(htmlTicket(datosTicket()));
+ w.document.close();w.focus();
+ setTimeout(()=>w.print(),600);
+};
+</script>
 </body></html>
