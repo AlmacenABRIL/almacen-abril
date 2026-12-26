@@ -4103,14 +4103,20 @@ async function _excelComprasDetallado(){
 }
 </script>
  <script>
-/* diagnostico tablas */
-setTimeout(async()=>{
- try{
-  const txt=await (await fetch(location.href+'?v='+Date.now())).text();
-  const tablas=[...txt.matchAll(/\.from\(['"]([^'"]+)['"]\)/g)]
-   .map(m=>m[1]);
-  alert('TABLAS DE TU SISTEMA:\n\n'+[...new Set(tablas)].join('\n'));
- }catch(e){alert('Error diagnostico: '+e.message);}
-},2000);
+/* diagnostico tablas v2 */
+(async()=>{
+ const candidatas=['ventas','venta_items','compras','compra_items',
+  'ingresos','ingreso_items','entradas','entrada_items','pedidos',
+  'pedido_items','ordenes_compra','movimientos','productos',
+  'empleados','tiendas','clientes','proveedores','caja','fiados'];
+ let existen=[],noExisten=[];
+ for(const t of candidatas){
+  const r=await sb.from(t).select('*').limit(1);
+  if(r.error)noExisten.push(t);
+  else existen.push(t+' -> columnas: '+
+   (r.data&&r.data[0]?Object.keys(r.data[0]).join(', '):'(vacia)'));
+ }
+ alert('TABLAS QUE EXISTEN:\n\n'+existen.join('\n\n'));
+})();
 </script>
-</body></html>
+ </body></html>
