@@ -2458,15 +2458,15 @@ document.addEventListener('click',function(e){
   }
 
   // 2. Si es EXACTAMENTE la misma recepción que hace menos de 2 min, la bloquea
-  if(huella && huella===_ultimaHuellaRec && (ahora-_ultimaHoraRec) < 120000){
+    if(huella && (huella+txt)===_ultimaHuellaRec && (ahora-_ultimaHoraRec) < 120000){
     e.stopPropagation(); e.preventDefault();
     alert('⛔ Esa recepción ya se metió hace un momento. No te la vuelvo a meter.');
     return;
   }
 
   // 3. Bloquea 8 segundos y deja pasar solo este clic
-  _recBloqueadaHasta=ahora+8000;
-  _ultimaHuellaRec=huella;
+  _recBloqueadaHasta=ahora+1500;
+_ultimaHuellaRec=huella+txt;
   _ultimaHoraRec=ahora;
     const textoOriginal=btn.textContent;
   setTimeout(()=>{
