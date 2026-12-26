@@ -3946,4 +3946,18 @@ _excelSegunInforme=async function(){
  return _excelSegunInformeAnterior();
 };
 </script>
+ <script>
+/* v7.4.8 deteccion por texto visible */
+_esInformeCompras=function(){
+ const t=document.body.innerText;
+ if(/Compras del periodo/i.test(t))return true;
+ if(/Ventas del periodo/i.test(t))return false;
+ return false;
+};
+_esInformeEmpleados=function(){
+ const t=document.body.innerText;
+ return /Informe de empleados|Informe por empleado/i.test(t)&&
+        !/Compras del periodo|Ventas del periodo/i.test(t);
+};
+</script>
 </body></html>
