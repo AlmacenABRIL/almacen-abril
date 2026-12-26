@@ -1319,6 +1319,7 @@ dibujarCarrito=function(){if(!$('carrito'))return;
  <span><button class="gris" onclick="cambiar('${i.id}',-1)">-</button>
  <input class="cant" type="number" min="0" step="any" value="${i.cantidad}" onchange="ponerCant('${i.id}',this.value)">
  <button class="gris" onclick="cambiar('${i.id}',1)">+</button></span>
+ <button style="background:#c0392b;color:#fff" onclick="ponerCant('${i.id}',0)">✕</button>
  <b>${bs(i.cantidad*i.precio-descItem(i))}</b>
  ${!i.suelto&&i.cantidad>=6&&!esExcluido(i)?`<button class="descBtn ${descProd.has(i.id)?'activo':''}" onclick="descProd.has(${i.id})?descProd.delete(${i.id}):descProd.add(${i.id});dibujarCarrito()">${descProd.has(i.id)?'✓ DESCUENTO APLICADO':'DESCUENTO '+(pctDesc(i)*100)+'%'} (${bs(i.cantidad*i.precio*pctDesc(i))})</button>`:''}
  </div>`).join(''):'Sin productos';
