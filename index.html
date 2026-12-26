@@ -3360,4 +3360,38 @@ imagenTicketInforme=async function(){
  },'image/png');
 };
 </script>
+ <script>
+/* v7.3.11 enviar imagen segun PC o celular */
+const _imagenAnterior=imagenTicketInforme;
+imagenTicketInforme=async function(){
+ const d=datosTicket();
+ const esCelular=/Android|iPhone|iPad/i.test(navigator.userAgent);
+ if(esCelular)return _imagenAnterior();
+ /* PC: generar, descargar y abrir WhatsApp del cliente */
+ const btn=document.getElementById('btnImagenInforme');
+ const original=btn.textContent;
+ btn.textContent='Generando imagen...';
+ const c=document.createElement('canvas');
+ /* reutiliza la generacion anterior pero forzando descarga */
+ const shareOriginal=navigator.share;
+ navigator.share=undefined;
+ await _imagenAnterior();
+ navigator.share=shareOriginal;
+ btn.textContent=original;
+ if(d.whats){
+  const num=d.whats.replace(/\D/g,'');
+  window.open('https://web.whatsapp.com/send?phone=591'+num+
+   '&text='+encodeURIComponent('Hola '+(d.cliente||'')+
+   ', te envío tu nota de venta de Almacén Abril'),'_blank');
+  alert('Imagen descargada: nota-venta-abril.png\n\nEn el WhatsApp que se abrió, aprieta el clip 📎 y adjunta esa imagen.');
+ }else{
+  alert('Imagen descargada: nota-venta-abril.png\n\nPon el WhatsApp del cliente para abrir su chat directo.');
+ }
+};
+setInterval(()=>{
+ const b=document.getElementById('btnImagenInforme');
+ if(b&&!b.dataset.rebind){b.dataset.rebind='1';
+  b.onclick=()=>imagenTicketInforme();}
+},600);
+</script>
 </body></html>
