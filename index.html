@@ -4102,4 +4102,15 @@ async function _excelComprasDetallado(){
  };
 }
 </script>
+ <script>
+/* diagnostico tablas */
+setTimeout(async()=>{
+ try{
+  const txt=await (await fetch(location.href+'?v='+Date.now())).text();
+  const tablas=[...txt.matchAll(/\.from\(['"]([^'"]+)['"]\)/g)]
+   .map(m=>m[1]);
+  alert('TABLAS DE TU SISTEMA:\n\n'+[...new Set(tablas)].join('\n'));
+ }catch(e){alert('Error diagnostico: '+e.message);}
+},2000);
+</script>
 </body></html>
