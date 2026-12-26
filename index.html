@@ -2670,4 +2670,167 @@ setInterval(()=>{
  dibujarRec();
 },600);
 </script>
+ <script>
+/* ===== v7.2 PARTE 3: nuevas 1 a 6 + foto ===== */
+
+/* 2. Informes por defecto SOLO HOY */
+const _vistaInformesV72=vistaInformes;
+vistaInformes=function(dias,desde,hasta){
+ return _vistaInformesV72(dias===undefined?1:dias,desde,hasta);
+};
+const _vistaComprasV72=vistaCompras;
+vistaCompras=function(dias){
+ return _vistaComprasV72(dias===undefined?1:dias);
+};
+
+/* 3. Lista de recepcion con precio de venta EDITABLE (tambien JSON/foto) */
+dibujarRec=function(){
+ if(!$('recLista'))return;
+ const total=recItems.reduce((a,i)=>a+i.cantidad*i.costo,0);
+ const ef=_recPago=='efectivo'?total:0,qr=_recPago=='qr'?total:0;
+ $('recLista').innerHTML=recItems.map((i,n)=>`<div class="card">
+ <b>${esc(i.nombre)}</b> <span style="float:right"><b>${bs(i.cantidad*i.costo)}</b></span><br>
+ <label>Cantidad</label><input type="number" step="any" value="${i.cantidad}" onchange="editarRec(${n},'cantidad',this.value)">
+ <label>Van a la otra tienda</label><input type="number" step="any" value="${i.otra||0}" onchange="editarRec(${n},'otra',this.value)">
+ <label>Costo por unidad Bs</label><input type="number" step="any" value="${(+i.costo).toFixed(4)}" onchange="editarRec(${n},'costo',this.value)">
+ <label>Precio de venta Bs (editable)</label><input type="number" step="any" value="${i.precio_venta}" onchange="editarRec(${n},'precio_venta',this.value)">
+ <small>Sugerido 18-20%: ${bs(i.costo*1.18)} a ${bs(i.costo*1.20)}</small><br>
+ <button class="rojo" onclick="recItems.splice(${n},1);dibujarRec()">Quitar</button></div>`).join('')
+ +(recItems.length?`<div class="total">Total a pagar: ${bs(total)}</div><p><b>¿Cómo se paga?</b></p>
+ <div style="display:flex;gap:8px;flex-wrap:wrap">
+ <button class="${_recPago=='efectivo'?'verde':'gris'}" onclick="setRecPago('efectivo')">💵 EFECTIVO</button>
+ <button class="${_recPago=='qr'?'verde':'gris'}" onclick="setRecPago('qr')">📱 QR</button>
+ <button class="${_recPago=='ambos'?'verde':'gris'}" onclick="setRecPago('ambos')">EFECTIVO + QR</button>
+ <button class="${_recPago=='debiendo'?'verde':'gris'}" onclick="setRecPago('debiendo')">DEBIENDO</button></div>
+ ${_recPago=='ambos'?`<label>Efectivo Bs</label><input id="recEfVis" type="number" step="any" oninput="validarAmbos(${total})">
+ <label>QR Bs</label><input id="recQrVis" type="number" step="any" oninput="validarAmbos(${total})">
+ <div id="recPagoError" style="color:#ff5252;font-weight:800"></div>`:''}
+ <input type="hidden" id="recEfectivo" value="${ef}"><input type="hidden" id="recQR" value="${qr}">
+ <button class="verde" onclick="revisarRecepcion()">REVISAR Y CONFIRMAR RECEPCIÓN →</button>`:'');
+};
+
+/* 1 + 4 + 6 recepcion: bloqueo inmediato y borrar pendiente al confirmar */
+let _confirmandoRecV72=false;
+const _confirmarRecV72=confirmarRecepcion;
+confirmarRecepcion=async function(proveedor,efectivo,qr){
+ if(_confirmandoRecV72)return;
+ _confirmandoRecV72=true;
+ const o=document.createElement('div');o.id='guardandoRecV72';
+ o.textContent='⏳ GUARDANDO RECEPCIÓN... NO TOQUES NADA';
+ o.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.78);color:#fff;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:bold;z-index:99999;text-align:center;padding:20px';
+ document.body.appendChild(o);
+ try{
+  await _confirmarRecV72(proveedor,efectivo,qr);
+  if(!recItems.length){
+   localStorage.removeItem('recItemsTmp');
+   localStorage.removeItem('recProveedor');
+   document.getElementById('btnVolverRec')?.remove();
+  }
+ }finally{
+  o.remove();_confirmandoRecV72=false;
+ }
+};
+setInterval(()=>{
+ if(!recItems.length)document.getElementById('btnVolverRec')?.remove();
+},500);
+
+/* 5. Dueno: precio solo para esta venta, no cambia el producto */
+function ponerPrecioEstaVenta(id,v){
+ const it=carrito.find(x=>x.id==id);if(!it)return;
+ if(it.precioOriginal===undefined)it.precioOriginal=it.precio;
+ const nuevo=parseFloat(v);
+ if(nuevo>0)it.precio=nuevo;
+ dibujarCarrito();
+}
+const _dibujarCarritoV72=dibujarCarrito;
+dibujarCarrito=function(){
+ _dibujarCarritoV72();
+ if(!esDueno()||!$('carrito'))return;
+ [...$('carrito').children].forEach((el,n)=>{
+  const i=carrito[n];if(!i||el.querySelector('.precioEstaVenta'))return;
+  const d=document.createElement('div');
+  d.innerHTML=`<label>Precio solo esta venta Bs</label>
+  <input class="precioEstaVenta" type="number" step="any" value="${i.precio}"
+   onchange="ponerPrecioEstaVenta('${i.id}',this.value)">
+  ${i.precioOriginal!==undefined&&i.precio!=i.precioOriginal
+    ?`<small>Normal ${bs(i.precioOriginal)} · extra ${bs((i.precio-i.precioOriginal)*i.cantidad)} a ganancia. El producto no cambia.</small>`:''}`;
+  el.appendChild(d);
+ });
+};
+
+/* 1 + 6 ventas y fiado: bloqueo + ya se hizo, estas seguro */
+let _cobrandoV72=false,_forzarVentaV72=false;
+const _cobrarV72=cobrar;
+cobrar=async function(metodo,forzar){
+ if(_cobrandoV72)return;
+ if(!_forzarVentaV72&&!forzar){
+  const clienteId=metodo=='fiado'?+($('clienteFiado')?.value||0):null;
+  const firma=carrito.map(i=>norm(i.nombre)+'|'+i.cantidad+'|'+(+i.precio).toFixed(2)).sort().join(';');
+  const ini=new Date();ini.setHours(0,0,0,0);
+  const {data:ventas}=await sb.from('ventas').select('*')
+   .eq('tienda_id',tienda()).eq('metodo_pago',metodo)
+   .eq('total',totalFinal()).gte('created_at',ini.toISOString())
+   .order('created_at',{ascending:false}).limit(5);
+  for(const v of (ventas||[])){
+   if(metodo=='fiado'&&v.cliente_id!=clienteId)continue;
+   const {data:its}=await sb.from('venta_items').select('*').eq('venta_id',v.id);
+   const f2=(its||[]).map(i=>norm(i.nombre)+'|'+i.cantidad+'|'+(+i.precio).toFixed(2)).sort().join(';');
+   if(f2===firma){
+    return confirmar('⚠️ YA SE HIZO',
+     'Esto es IDÉNTICO a un '+(metodo=='fiado'?'fiado':'venta')+' de hoy a las '+
+     new Date(v.created_at).toLocaleTimeString()+' por '+bs(v.total)+'. ¿Estás seguro de registrarlo otra vez?',
+     ()=>{_forzarVentaV72=true;cobrar(metodo,true);});
+   }
+  }
+ }
+ _forzarVentaV72=false;_cobrandoV72=true;
+ const btn=$('btnCobrar');
+ if(btn){btn.disabled=true;btn.textContent='⏳ REGISTRANDO... NO TOQUES';}
+ try{await _cobrarV72(metodo,forzar);}
+ finally{_cobrandoV72=false;}
+};
+
+/* Foto: rescatar lineas leidas que el patron viejo dejaba fuera */
+const _leerFacturaV72=leerFactura;
+leerFactura=async function(input){
+ await _leerFacturaV72(input);
+ const cont=$('facturaResultado');if(!cont)return;
+ const pre=cont.querySelector('pre');if(!pre)return;
+ const ya=[...cont.querySelectorAll('[id^="facNombre"]')].map(x=>norm(x.value));
+ let n=cont.querySelectorAll('[id^="facProd"]').length;
+ const dec=s=>parseFloat(String(s).replace(/\.(?=\d{3}\b)/g,'').replace(',','.'));
+ pre.textContent.split('\n').forEach(l=>{
+  const montos=[...l.matchAll(/\d+[.,]\d{2}/g)].map(m=>dec(m[0]));
+  if(montos.length<2)return;
+  const nombre=l.replace(/^\s*[\d.,]+\s*(PAQUETE|PAQUET|UNIDAD|CAJA|BULTO|FARDO)?/i,'')
+   .replace(/[\d.,]+\s*$/,'').replace(/[\d.,]+\s*$/,'')
+   .replace(/[|_>*-]+/g,' ').trim();
+  if(nombre.length<5||/TOTAL|SUBTOTAL|DESCUENTO|COBRAR|RECIBO|CLIENTE/i.test(nombre))return;
+  if(ya.some(x=>x&&norm(nombre).includes(x.slice(0,12))))return;
+  const cantM=l.match(/^\s*([\d.,]+)/);
+  let cant=cantM?dec(cantM[1]):1;if(cant>=100)cant/=100;if(!cant)cant=1;
+  const total=montos[montos.length-1];
+  const precioPaq=total/cant;
+  const palabras=norm(nombre).split(/[^a-z0-9.]+/).filter(w=>w.length>2);
+  let mejor=null,pts0=0;
+  productos.forEach(p=>{let pts=0;palabras.forEach(w=>{if(norm(p.nombre).includes(w))pts+=w.length;});
+   if(pts>pts0){pts0=pts;mejor=p;}});
+  const sugerido=mejor&&pts0>=6?mejor.nombre:'';
+  n++;
+  const d=document.createElement('div');d.className='card';
+  d.style.border='2px solid #ffb300';
+  d.innerHTML=`<b>${esc(nombre)}</b><br><small>⚠️ La foto lo leyó pero no lo había cargado. Revisa y agrégalo:</small>
+  <label>¿A qué producto del sistema corresponde?</label>
+  <input id="facProd${n}" list="listaProdFac" value="${esc(sugerido)}" style="width:100%">
+  <label>Cajas / paquetes</label><input id="facCant${n}" type="number" step="any" value="${cant}">
+  <label>Unidades por paquete</label><input id="facUnid${n}" type="number" step="any" value="1">
+  <label>Precio por paquete Bs</label><input id="facPrec${n}" type="number" step="any" value="${precioPaq.toFixed(2)}">
+  <input type="hidden" id="facNombre${n}" value="${esc(nombre)}">
+  <button class="verde" onclick="agregarFacturaSel(${n})">+ Agregar a recepción</button>`;
+  const det=cont.querySelector('details');
+  if(det)cont.insertBefore(d,det);else cont.appendChild(d);
+  ya.push(norm(nombre));
+ });
+};
+</script>
 </body></html>
