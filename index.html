@@ -3697,4 +3697,55 @@ setInterval(()=>{
  });
 },600);
 </script>
+ <script>
+/* v7.5.5 respaldo real desde Supabase */
+async function hacerRespaldoReal(){
+ const btn=document.getElementById('btnRespaldoArriba');
+ const texto=btn?btn.textContent:'';
+ if(btn)btn.textContent='⏳ RESPALDANDO...';
+ try{
+  const tablas=['tiendas','empleados','productos','ventas','venta_items',
+   'compras','compra_items','clientes','fiados','caja','envases','transferencias'];
+  const datos={};
+  for(const t of tablas){
+   try{
+    const {data,error}=await sb.from(t).select('*').limit(20000);
+    if(!error)datos[t]=data;
+   }catch(e){}
+  }
+  const hoy=new Date().toISOString().slice(0,10);
+  const nombre='respaldo-almacen-abril-'+hoy+'.json';
+  const blob=new Blob([JSON.stringify({
+   sistema:'Almacen Abril',fecha:new Date().toISOString(),datos
+  },null,2)],{type:'application/json'});
+  const esCelular=/Android|iPhone|iPad/i.test(navigator.userAgent);
+  const file=new File([blob],nombre,{type:'application/json'});
+  if(esCelular&&navigator.canShare&&navigator.canShare({files:[file]})){
+   await navigator.share({files:[file],title:nombre});
+  }else{
+   const a=document.createElement('a');
+   a.href=URL.createObjectURL(blob);a.download=nombre;
+   document.body.appendChild(a);a.click();a.remove();
+  }
+  localStorage.setItem('ultimoRespaldo',hoy);
+  const resumen=Object.entries(datos)
+   .map(([t,d])=>t+': '+d.length).join('\n');
+  alert('💾 Respaldo listo: '+nombre+'\n\n'+resumen);
+ }catch(e){
+  alert('Error en respaldo: '+e.message);
+ }finally{
+  if(btn)btn.textContent=texto||'💾 RESPALDO';
+ }
+}
+hacerRespaldo=hacerRespaldoReal;
+setInterval(()=>{
+ const b=document.getElementById('btnRespaldoArriba');
+ if(!b)return;
+ b.style.top='68px';
+ b.style.right='10px';
+ b.style.padding='8px 12px';
+ b.style.fontSize='13px';
+ b.onclick=()=>hacerRespaldoReal();
+},600);
+</script>
 </body></html>
