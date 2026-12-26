@@ -3294,4 +3294,70 @@ datosTicket=function(){
  };
 };
 </script>
+ <script>
+/* v7.3.10 imagen WhatsApp igual a la nota impresa */
+imagenTicketInforme=async function(){
+ const d=datosTicket();
+ const c=document.createElement('canvas');c.width=720;
+ c.height=760+d.items.length*54;
+ const x=c.getContext('2d');
+ x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
+ x.fillStyle='#000';x.textAlign='center';
+ const img=new Image();img.src='ICONO.jpg';
+ await new Promise(r=>{img.onload=r;img.onerror=r;});
+ let y=20;
+ if(img.naturalWidth){
+  const h=460*img.naturalHeight/img.naturalWidth;
+  x.drawImage(img,130,y,460,h);y+=h+16;
+ }
+ x.font='bold 42px Arial';x.fillText('NOTA DE VENTA',360,y+42);y+=58;
+ x.font='26px Arial';x.fillText('(sin valor fiscal)',360,y+26);y+=52;
+ x.font='22px Arial';
+ ['ALMACEN ABRIL 1. JUAN DE LA ROSA #322 (lado Bodegón)',
+  'ALMACEN ABRIL 2. FELIX ARANIBAR',
+  '(Casi rotonda El Cristo / Frente al surtidor El Cristo)']
+  .forEach(l=>{x.fillText(l,360,y+22);y+=30;});
+ x.font='bold 24px Arial';
+ x.fillText('Pedidos: 78920901 - 65395460',360,y+24);y+=58;
+ x.textAlign='left';x.font='24px Arial';
+ x.fillText('Fecha: '+d.fecha,32,y);y+=34;
+ if(d.cliente){x.fillText('Cliente: '+d.cliente,32,y);y+=34;}
+ if(d.whats){x.fillText('WhatsApp: '+d.whats,32,y);y+=34;}
+ y+=12;x.fillRect(32,y,656,2);y+=42;
+ x.font='bold 23px Arial';
+ x.fillText('Producto',32,y);x.fillText('Cant.',360,y);
+ x.fillText('Precio unit.',440,y);x.fillText('Total',610,y);
+ y+=10;x.fillRect(32,y,656,2);y+=44;
+ x.font='23px Arial';
+ d.items.forEach(i=>{
+  x.fillText(i.nombre.slice(0,24),32,y);
+  x.fillText(i.cant,375,y);
+  x.fillText('Bs '+i.precio,450,y);
+  x.fillText('Bs '+i.sub,600,y);
+  y+=54;
+ });
+ x.fillRect(32,y-24,656,2);y+=28;
+ x.textAlign='center';x.font='bold 32px Arial';
+ x.fillText(d.pago,360,y);y+=48;
+ x.font='25px Arial';x.fillText('¡Gracias por su compra!',360,y);
+ c.toBlob(async blob=>{
+  const file=new File([blob],'nota-venta-abril.png',{type:'image/png'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){
+   await navigator.share({files:[file],
+    title:'Nota de venta Almacén Abril',
+    text:'Hola '+(d.cliente||'')+', tu nota de venta de Almacén Abril'});
+  }else{
+   const a=document.createElement('a');
+   a.href=URL.createObjectURL(blob);
+   a.download='nota-venta-abril.png';a.click();
+   if(d.whats){
+    const num=d.whats.replace(/\D/g,'');
+    window.open('https://wa.me/591'+num+
+     '?text='+encodeURIComponent('Hola '+(d.cliente||'')+
+     ', tu nota de venta de Almacén Abril'),' _blank');
+   }
+  }
+ },'image/png');
+};
+</script>
 </body></html>
