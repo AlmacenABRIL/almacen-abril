@@ -4171,36 +4171,4 @@ async function _excelComprasDetallado(){
  };
 }
 </script>
- <script>
-/* diagnostico tiempos */
-(function(){
- const reg={};
- const fetchOrig=window.fetch;
- window.fetch=async function(url,opt){
-  const t0=performance.now();
-  const res=await fetchOrig.apply(this,arguments);
-  try{
-   const u=String(url);
-   const m=u.match(/\/rest\/v1\/([^?]+)/);
-   if(m){
-    const metodo=(opt&&opt.method)||'GET';
-    const clave=metodo+' '+m[1];
-    const ms=Math.round(performance.now()-t0);
-    if(!reg[clave])reg[clave]={veces:0,total:0,max:0};
-    reg[clave].veces++;
-    reg[clave].total+=ms;
-    if(ms>reg[clave].max)reg[clave].max=ms;
-   }
-  }catch(e){}
-  return res;
- };
- setTimeout(()=>{
-  const filas=Object.entries(reg)
-   .sort((a,b)=>b[1].total-a[1].total)
-   .slice(0,15)
-   .map(([k,v])=>k+' | veces:'+v.veces+' | total:'+(v.total/1000).toFixed(1)+'s | max:'+(v.max/1000).toFixed(1)+'s');
-  alert('CONSULTAS MAS LENTAS AL ABRIR\n\n'+(filas.join('\n')||'Sin consultas registradas'));
- },20000);
-})();
-</script>
  </body></html>
