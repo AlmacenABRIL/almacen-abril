@@ -3572,4 +3572,19 @@ _excelBlob=function(){
  };
 };
 </script>
+ <script>
+/* v7.5.4 boton respaldo arriba derecha amarillo */
+setInterval(()=>{
+ document.getElementById('btnRespaldoFijo')?.remove();
+ if(document.getElementById('btnRespaldoArriba'))return;
+ const b=document.createElement('button');
+ b.id='btnRespaldoArriba';
+ b.textContent='💾 RESPALDO';
+ b.style.cssText='position:fixed;top:10px;right:10px;z-index:99998;'+
+  'background:#ffeb3b;color:#000;font-weight:bold;'+
+  'padding:10px 16px;border:2px solid #000;border-radius:8px;cursor:pointer';
+ b.onclick=()=>hacerRespaldo(true);
+ document.body.appendChild(b);
+},600);
+</script>
 </body></html>
