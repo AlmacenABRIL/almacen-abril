@@ -3506,4 +3506,12 @@ setInterval(()=>{
  });
 },600);
 </script>
+ <script>
+/* quitar boton mandar informe texto */
+setInterval(()=>{
+ document.querySelectorAll('button').forEach(b=>{
+  if(b.textContent.includes('Mandar informe a WhatsApp'))b.remove();
+ });
+},500);
+</script>
 </body></html>
