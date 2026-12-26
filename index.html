@@ -2845,4 +2845,26 @@ document.addEventListener('keydown',e=>{
  }
 },true);
 </script>
+ <script>
+/* v7.2.2 Enter precio, bloqueo total */
+let _editandoPrecioHasta=0;
+document.addEventListener('focusin',e=>{
+ if(e.target.matches?.('.precioEstaVenta,#carrito input,#recLista input'))
+  _editandoPrecioHasta=Date.now()+100000;
+},true);
+document.addEventListener('focusout',e=>{
+ if(e.target.matches?.('.precioEstaVenta,#carrito input,#recLista input'))
+  _editandoPrecioHasta=Date.now()+1200;
+},true);
+['keydown','keypress','keyup'].forEach(ev=>{
+ window.addEventListener(ev,e=>{
+  const enPrecio=e.target.matches?.('.precioEstaVenta,#carrito input,#recLista input');
+  if(e.key==='Enter'&&(enPrecio||Date.now()<_editandoPrecioHasta)){
+   e.preventDefault();e.stopImmediatePropagation();e.stopPropagation();
+   if(ev==='keydown'&&enPrecio)e.target.blur();
+   return false;
+  }
+ },true);
+});
+</script>
 </body></html>
