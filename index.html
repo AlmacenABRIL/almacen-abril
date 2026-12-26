@@ -1287,6 +1287,7 @@ dibujarProductos=function(){const q=norm($('buscar')?.value||'');
  dibujarCarrito();};
 document.addEventListener('keydown',e=>{
  if(tab!='vender'||!$('productos'))return;
+ if(document.activeElement.id!='buscar'&&['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName))return;
  const cards=[...document.querySelectorAll('#productos .prod')];if(!cards.length)return;
  const cols=Math.max(1,Math.round($('productos').offsetWidth/170));
  if(e.key=='ArrowRight')selIdx=Math.min(cards.length-1,selIdx+1);
