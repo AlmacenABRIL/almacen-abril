@@ -2426,60 +2426,7 @@ window.marcarPagado=async function(id,total){
  vistaCompras(30);
 };
 </script>
- <script>
-/* ===== PARCHE: no dejar meter la misma recepción 2 veces ===== */
-let _recBloqueadaHasta=0;
-let _ultimaHuellaRec='';
-let _ultimaHoraRec=0;
-
-function _huellaRecepcion(){
-  try{
-    const prov=(document.querySelector('#provRec, #proveedorRec, [id*=prov]')?.value||'').trim();
-    return JSON.stringify([prov, recItems]);
-  }catch(e){ return ''; }
-}
-
-document.addEventListener('click',function(e){
-  const btn=e.target.closest('button');
-  if(!btn) return;
-  const txt=(btn.textContent||'').trim().toLowerCase();
-  // Solo en los botones de confirmar recepción
-  if(!txt.includes('confirmar')) return;
-  if(!document.getElementById('vista')?.innerHTML.includes('Recepcionar') && !txt.includes('recep')) return;
-
-  const ahora=Date.now();
-  const huella=_huellaRecepcion();
-
-  // 1. Si ya está procesando, no deja apretar de nuevo
-  if(ahora < _recBloqueadaHasta){
-    e.stopPropagation(); e.preventDefault();
-    alert('⏳ Ya se está confirmando, espera unos segundos...');
-    return;
-  }
-
-  // 2. Si es EXACTAMENTE la misma recepción que hace menos de 2 min, la bloquea
-    if(huella && (huella+txt)===_ultimaHuellaRec && (ahora-_ultimaHoraRec) < 120000){
-    e.stopPropagation(); e.preventDefault();
-    alert('⛔ Esa recepción ya se metió hace un momento. No te la vuelvo a meter.');
-    return;
-  }
-
-  // 3. Bloquea 8 segundos y deja pasar solo este clic
-  _recBloqueadaHasta=ahora+1500;
-_ultimaHuellaRec=huella+txt;
-  _ultimaHoraRec=ahora;
-    const textoOriginal=btn.textContent;
-  setTimeout(()=>{
-    btn.disabled=true;
-    btn.textContent='⏳ Confirmando...';
-    setTimeout(()=>{
-      btn.disabled=false;
-      btn.textContent=textoOriginal;
-    },4000);
-  },0);
-},true);
-</script>
- <script>
+  <script>
 /* ===== PARCHE: ajustar total real de la recepción ===== */
 window.ajustarTotalReal=function(){
   const real=parseFloat(document.getElementById('totalRealRec').value);
