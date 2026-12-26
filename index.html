@@ -2602,4 +2602,72 @@ importarJSONIA=function(){
  _impIAV7();
 };
 </script>
+ <script>
+/* ===== v7.1 PARTE 2: recepcion en 2 bloques + cuanto pague en total ===== */
+const _elegirRecV71=elegirRec;
+elegirRec=function(id){
+ _elegirRecV71(id);
+ $('recCantidad').value='';$('recOtra').value=0;
+ if($('recTotalPagado'))$('recTotalPagado').value='';
+ calcRec4();$('recCantidad').focus();
+};
+const _agregarRecV71=agregarRecepcion;
+agregarRecepcion=function(e){
+ if($('recTotalPagado')&&+$('recTotalPagado').value>0&&+$('recCantidad').value>0)
+  $('recCosto').value=(+$('recTotalPagado').value/+$('recCantidad').value).toFixed(4);
+ _agregarRecV71(e);
+ /* limpiar TODO para que el siguiente no copie cantidad ni costo */
+ $('recCantidad').value='';$('recOtra').value=0;
+ $('recCosto').value='';$('recPrecio').value='';
+ if($('recTotalPagado'))$('recTotalPagado').value='';
+ if($('recSugerencia'))$('recSugerencia').innerHTML='';
+ $('recBuscar').focus();
+};
+function calcRec4(){
+ const cant=+$('recCantidad')?.value||0;
+ const tot=+$('recTotalPagado')?.value||0;
+ if(tot>0&&cant>0)$('recCosto').value=(tot/cant).toFixed(4);
+ const costo=+$('recCosto')?.value||0;
+ if(!$('recSugerencia'))return;
+ if(costo<=0){$('recSugerencia').innerHTML='';return;}
+ const p18=costo*1.18,p20=costo*1.20;
+ const sug=Math.round(p20*2)/2;
+ $('recPrecio').value=sug;
+ $('recSugerencia').innerHTML='Costo por unidad: <b>Bs '+costo.toFixed(2)+'</b><br>'+
+  'Venta sugerida 18%: Bs '+p18.toFixed(2)+' · 20%: Bs '+p20.toFixed(2)+
+  '<br>Te puse <b>Bs '+sug.toFixed(2)+'</b>, lo puedes cambiar.';
+}
+setInterval(()=>{
+ if(!$('proveedor')||!$('recCantidad')||$('recTotalPagado'))return;
+ /* campo nuevo: cuanto pague en total */
+ const lab=document.createElement('label');
+ lab.textContent='Cuánto pagué en total por este producto Bs';
+ const inp=document.createElement('input');
+ inp.id='recTotalPagado';inp.type='number';inp.step='any';
+ inp.placeholder='Ej: 96.80';
+ inp.oninput=calcRec4;
+ $('recCantidad').oninput=calcRec4;
+ $('recCosto').oninput=calcRec4;
+ const sug=document.createElement('div');
+ sug.id='recSugerencia';
+ sug.style.cssText='background:#1b2a1b;border:1px solid #2e7d32;border-radius:10px;padding:10px;margin:8px 0';
+ const ref=$('recOtra');
+ ref.parentNode.insertBefore(lab,ref.nextSibling);
+ lab.after(inp);inp.after(sug);
+ /* correccion 5: dos bloques */
+ const card=$('proveedor').closest('.card');
+ const form=card.querySelector('form');
+ const lista=$('recLista');
+ const grid=document.createElement('div');
+ grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;align-items:start';
+ const izq=document.createElement('div');
+ const der=document.createElement('div');
+ der.innerHTML='<h3>🧾 Lo que vas registrando</h3>';
+ izq.innerHTML='<h3>🔎 Buscar y agregar</h3>';
+ card.appendChild(grid);
+ grid.appendChild(izq);grid.appendChild(der);
+ izq.appendChild(form);der.appendChild(lista);
+ dibujarRec();
+},600);
+</script>
 </body></html>
