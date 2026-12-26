@@ -3394,4 +3394,37 @@ setInterval(()=>{
   b.onclick=()=>imagenTicketInforme();}
 },600);
 </script>
+ <script>
+/* v7.4.2 boton Excel fijo para todo periodo */
+setInterval(()=>{
+ if(document.getElementById('btnExcelFijo'))return;
+ const btnPeriodo=[...document.querySelectorAll('button')]
+  .find(b=>['Hoy','Semana','Mes'].includes(b.textContent.trim())&&
+    b.getBoundingClientRect().width>0);
+ if(!btnPeriodo)return;
+ const zona=btnPeriodo.parentElement;
+ const d=document.createElement('span');
+ d.innerHTML=` <button id="btnExcelFijo"
+   style="background:#217346;color:#fff;font-weight:bold">📊 DESCARGAR EXCEL</button>
+  <button id="btnCompartirExcelFijo"
+   style="background:#25d366;color:#fff;font-weight:bold">📲 COMPARTIR EXCEL</button>`;
+ zona.after(d);
+ document.getElementById('btnExcelFijo').onclick=()=>{
+  const {blob,nombre}=generarExcelInforme();
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);a.download=nombre;a.click();
+ };
+ document.getElementById('btnCompartirExcelFijo').onclick=async()=>{
+  const {blob,nombre}=generarExcelInforme();
+  const file=new File([blob],nombre,{type:'application/vnd.ms-excel'});
+  if(navigator.canShare&&navigator.canShare({files:[file]}))
+   await navigator.share({files:[file],title:nombre});
+  else{
+   const a=document.createElement('a');
+   a.href=URL.createObjectURL(blob);a.download=nombre;a.click();
+   alert('Excel descargado: '+nombre+'\nAdjúntalo en WhatsApp con el clip 📎');
+  }
+ };
+},600);
+</script>
 </body></html>
