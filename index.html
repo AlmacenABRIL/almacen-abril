@@ -3261,4 +3261,37 @@ htmlTicket=function(d){
  return h;
 };
 </script>
+ <script>
+/* v7.3.9 formato real: Nombre x1 Bs 15.00 */
+datosTicket=function(){
+ const btnA=[...document.querySelectorAll('button')]
+  .find(b=>b.textContent.includes('Anular')&&
+    b.getBoundingClientRect().width>0);
+ let m=btnA;
+ while(m&&getComputedStyle(m).position!=='fixed')m=m.parentElement;
+ if(!m){m=btnA;for(let i=0;i<12&&m;i++)m=m.parentElement;}
+ const lineas=(m?m.innerText:'').split('\n').map(s=>s.trim()).filter(Boolean);
+ const items=[];
+ lineas.forEach(l=>{
+  const mm=l.match(/^(.+?)\s*x\s*([\d.,]+)\s*Bs\s*([\d.,]+)/i);
+  if(mm){
+   const cant=parseFloat(mm[2].replace(',','.'));
+   const sub=parseFloat(mm[3].replace(',','.'));
+   items.push({
+    nombre:mm[1].trim(),
+    cant:cant,
+    precio:(sub/cant).toFixed(2),
+    sub:sub.toFixed(2)
+   });
+  }
+ });
+ return {
+  fecha:(lineas.find(s=>/^Venta\s/i.test(s))||'').replace(/^Venta\s*/i,''),
+  pago:lineas.find(s=>/Total\s*Bs/i.test(s))||'',
+  cliente:document.getElementById('clienteNombre')?.value.trim()||'',
+  whats:document.getElementById('clienteWhats')?.value.trim()||'',
+  items,lineas
+ };
+};
+</script>
 </body></html>
