@@ -3615,4 +3615,86 @@ setInterval(()=>{
  };
 },600);
 </script>
+ <script>
+/* v7.4.5 Excel detallado desde Supabase */
+async function _excelDetallado(){
+ const fechas=[...document.querySelectorAll('input[type="date"]')]
+  .map(i=>i.value).filter(Boolean);
+ const ini=fechas[0]?new Date(fechas[0]+'T00:00:00'):new Date(new Date().setHours(0,0,0,0));
+ const fin=fechas[1]?new Date(fechas[1]+'T23:59:59'):
+   new Date(new Date(ini).setHours(23,59,59,999));
+ const {data:ventas,error}=await sb.from('ventas').select('*')
+  .gte('created_at',ini.toISOString()).lte('created_at',fin.toISOString())
+  .order('created_at',{ascending:true});
+ if(error)throw new Error(error.message);
+ const ids=(ventas||[]).map(v=>v.id);
+ let items=[];
+ if(ids.length){
+  const r=await sb.from('venta_items').select('*').in('venta_id',ids);
+  if(r.error)throw new Error(r.error.message);
+  items=r.data||[];
+ }
+ const totalPeriodo=(ventas||[]).reduce((a,v)=>a+parseFloat(v.total||0),0);
+ let ganancia=0,hayCosto=false;
+ let filas='';
+ (ventas||[]).forEach(v=>{
+  items.filter(i=>i.venta_id===v.id).forEach(i=>{
+   const cant=parseFloat(i.cantidad??i.cant??1);
+   const precio=parseFloat(i.precio??i.precio_unitario??i.precio_venta??0);
+   const sub=parseFloat(i.subtotal??i.total??cant*precio);
+   const costo=parseFloat(i.costo??i.costo_unitario??i.precio_costo??NaN);
+   let gan='';
+   if(!isNaN(costo)){hayCosto=true;gan=((precio-costo)*cant);ganancia+=gan;gan=gan.toFixed(2);}
+   filas+=`<tr>
+   <td>${new Date(v.created_at).toLocaleString('es-BO')}</td>
+   <td>ALMACEN ABRIL ${v.tienda_id??''}</td>
+   <td>${v.vendedor??v.usuario_nombre??v.usuario??v.nombre_vendedor??v.created_by??v.user_id??''}</td>
+   <td>${v.metodo_pago??''}</td>
+   <td>${i.nombre??i.producto_nombre??i.producto??i.descripcion??i.producto_id??''}</td>
+   <td>${cant}</td><td>${precio.toFixed(2)}</td>
+   <td>${sub.toFixed(2)}</td><td>${gan}</td>
+   <td>${parseFloat(v.total||0).toFixed(2)}</td></tr>`;
+  });
+ });
+ const html=`<html><head><meta charset="utf-8"></head><body>
+ <h2>ALMACÉN ABRIL - INFORME DE VENTAS DETALLADO</h2>
+ <p>Desde: ${ini.toLocaleDateString('es-BO')} Hasta: ${fin.toLocaleDateString('es-BO')}</p>
+ <p><b>VENTA TOTAL DEL PERIODO: Bs ${totalPeriodo.toFixed(2)}</b></p>
+ <p><b>GANANCIA DEL PERIODO: ${hayCosto?'Bs '+ganancia.toFixed(2):'(sin costo registrado en items)'}</b></p>
+ <table border="1"><tr>
+ <th>Fecha y hora</th><th>Tienda</th><th>Vendedor</th><th>Pago</th>
+ <th>Producto</th><th>Cant.</th><th>Precio unit.</th>
+ <th>Total línea</th><th>Ganancia línea</th><th>Total venta</th></tr>
+ ${filas}</table></body></html>`;
+ return {
+  blob:new Blob(['\ufeff'+html],{type:'application/vnd.ms-excel'}),
+  nombre:'informe-ventas-detallado-'+ini.toISOString().slice(0,10)+'.xls'
+ };
+}
+setInterval(()=>{
+ document.getElementById('btnDiag')?.remove();
+ document.querySelectorAll('button').forEach(b=>{
+  const t=b.textContent.trim();
+  if(t.includes('DESCARGAR EXCEL')){
+   b.onclick=async()=>{
+    try{const {blob,nombre}=await _excelDetallado();
+     const a=document.createElement('a');
+     a.href=URL.createObjectURL(blob);a.download=nombre;a.click();
+    }catch(e){alert('Error Excel: '+e.message);}
+   };
+  }
+  if(t.includes('COMPARTIR EXCEL')){
+   b.onclick=async()=>{
+    try{const {blob,nombre}=await _excelDetallado();
+     const file=new File([blob],nombre,{type:'application/vnd.ms-excel'});
+     if(navigator.canShare&&navigator.canShare({files:[file]}))
+      await navigator.share({files:[file],title:nombre});
+     else{const a=document.createElement('a');
+      a.href=URL.createObjectURL(blob);a.download=nombre;a.click();}
+    }catch(e){alert('Error Excel: '+e.message);}
+   };
+  }
+ });
+},600);
+</script>
 </body></html>
