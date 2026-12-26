@@ -3219,4 +3219,33 @@ datosTicket=function(){
  return d;
 };
 </script>
+ <script>
+/* v7.3.7 arreglo lectura productos */
+datosTicket=function(){
+ const btnA=[...document.querySelectorAll('button')]
+  .find(b=>b.textContent.includes('Anular')&&
+    b.getBoundingClientRect().width>0);
+ let m=btnA;
+ while(m&&getComputedStyle(m).position!=='fixed')m=m.parentElement;
+ if(!m){m=btnA;for(let i=0;i<12&&m;i++)m=m.parentElement;}
+ const texto=m?m.innerText:'';
+ const lineas=texto.split('\n').map(s=>s.trim()).filter(Boolean);
+ const items=[];
+ for(let i=0;i<lineas.length;i++){
+  const mm=lineas[i].match(/([\d.,]+)\s*[×x]\s*(?:Bs\s*)?([\d.,]+)\s*=\s*(?:Bs\s*)?([\d.,]+)/i);
+  if(mm){
+   let nombre=lineas[i].slice(0,mm.index).trim();
+   if(!nombre)nombre=lineas[i-1]||'Producto';
+   items.push({nombre,cant:mm[1],precio:mm[2],sub:mm[3]});
+  }
+ }
+ return {
+  fecha:(lineas.find(s=>/^Venta\s/i.test(s))||'').replace(/^Venta\s*/i,''),
+  pago:lineas.find(s=>/Total\s*Bs/i.test(s))||'',
+  cliente:document.getElementById('clienteNombre')?.value.trim()||'',
+  whats:document.getElementById('clienteWhats')?.value.trim()||'',
+  items,lineas
+ };
+};
+</script>
 </body></html>
