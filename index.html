@@ -4102,23 +4102,73 @@ async function _excelComprasDetallado(){
  };
 }
 </script>
- <script>
-/* diagnostico recepcion */
-(async()=>{
- const candidatas=['recepciones','recepcion','recepcion_items',
-  'recepciones_items','compras_recepcion','ingreso_mercaderia',
-  'ingresos_mercaderia','entradas_mercaderia','movimientos_stock',
-  'stock_movimientos','kardex','inventario','ajustes_stock',
-  'transferencias','transferencia_items','gastos','pagos_proveedor'];
- let existen=[];
- for(const t of candidatas){
-  const r=await sb.from(t).select('*').limit(1);
-  if(!r.error)existen.push(t+' -> columnas: '+
-   (r.data&&r.data[0]?Object.keys(r.data[0]).join(', '):'(vacia)'));
+<script>
+/* v7.5.0 compras reales + vendedor */
+async function _nombreUsuario(id){
+ if(!id)return '';
+ for(const t of ['usuarios','perfiles','profiles','empleados']){
+  try{
+   const r=await sb.from(t).select('*').eq('id',id).limit(1);
+   if(!r.error&&r.data&&r.data[0]){
+    const u=r.data[0];
+    return u.nombre||u.nombre_completo||u.usuario||u.email||id;
+   }
+  }catch(e){}
  }
- alert(existen.length?
-  'TABLAS QUE EXISTEN:\n\n'+existen.join('\n\n'):
-  'NINGUNA DE ESAS EXISTE');
-})();
+ return id;
+}
+async function _excelComprasDetallado(){
+ const fechas=[...document.querySelectorAll('input[type="date"]')]
+  .map(i=>i.value).filter(Boolean);
+ const ini=fechas[0]?new Date(fechas[0]+'T00:00:00'):new Date(new Date().setHours(0,0,0,0));
+ const fin=fechas[1]?new Date(fechas[1]+'T23:59:59'):
+   new Date(new Date(ini).setHours(23,59,59,999));
+ const res=await sb.from('recepciones').select('*')
+  .gte('created_at',ini.toISOString()).lte('created_at',fin.toISOString())
+  .order('created_at',{ascending:true});
+ if(res.error)throw new Error(res.error.message);
+ const recs=res.data||[];
+ const ids=recs.map(c=>c.id);
+ let items=[];
+ if(ids.length){
+  const r=await sb.from('recepcion_items').select('*').in('recepcion_id',ids);
+  if(r.error)throw new Error(r.error.message);
+  items=r.data||[];
+ }
+ const total=recs.reduce((a,c)=>a+parseFloat(c.total||0),0);
+ let filas='';
+ for(const c of recs){
+  const usuario=await _nombreUsuario(c.usuario_id);
+  const its=items.filter(i=>i.recepcion_id===c.id);
+  its.forEach(i=>{
+   const cant=parseFloat(i.cantidad||0);
+   const costo=parseFloat(i.costo||0);
+   filas+='<tr>'
+   +'<td>'+new Date(c.created_at).toLocaleString('es-BO')+'</td>'
+   +'<td>ALMACEN ABRIL '+(c.tienda_id??'')+'</td>'
+   +'<td>'+(c.proveedor||'')+'</td>'
+   +'<td>'+usuario+'</td>'
+   +'<td>'+(c.metodo_pago||'')+'</td>'
+   +'<td>'+(c.pagado?'Pagado':'Pendiente')+'</td>'
+   +'<td>'+(i.nombre||'')+'</td>'
+   +'<td>'+cant+'</td><td>'+costo.toFixed(2)+'</td>'
+   +'<td>'+(cant*costo).toFixed(2)+'</td>'
+   +'<td>'+parseFloat(c.total||0).toFixed(2)+'</td></tr>';
+  });
+ }
+ const html='<html><head><meta charset="utf-8"></head><body>'
+ +'<h2>ALMACEN ABRIL - INFORME DE COMPRAS DETALLADO</h2>'
+ +'<p>Desde: '+ini.toLocaleDateString('es-BO')+' Hasta: '+fin.toLocaleDateString('es-BO')+'</p>'
+ +'<p><b>COMPRA TOTAL DEL PERIODO: Bs '+total.toFixed(2)+'</b></p>'
+ +'<table border="1"><tr>'
+ +'<th>Fecha y hora</th><th>Tienda</th><th>Proveedor</th><th>Usuario</th>'
+ +'<th>Pago</th><th>Estado</th><th>Producto</th><th>Cant.</th>'
+ +'<th>Costo unit.</th><th>Total linea</th><th>Total compra</th></tr>'
+ +filas+'</table></body></html>';
+ return {
+  blob:new Blob(['\ufeff'+html],{type:'application/vnd.ms-excel'}),
+  nombre:'informe-compras-detallado-'+ini.toISOString().slice(0,10)+'.xls'
+ };
+}
 </script>
  </body></html>
