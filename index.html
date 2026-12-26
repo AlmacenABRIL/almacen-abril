@@ -3117,4 +3117,70 @@ imprimirTicketInforme=function(){
  setTimeout(()=>w.print(),600);
 };
 </script>
+ <script>
+/* v7.3.5 nota de venta + cliente + columnas */
+setInterval(()=>{
+ const btn=document.getElementById('btnTicketInforme');
+ if(!btn||document.getElementById('clienteNombre'))return;
+ const d=document.createElement('div');
+ d.innerHTML=`<input id="clienteNombre" placeholder="Nombre del cliente"
+   style="width:100%;margin:4px 0;padding:10px;box-sizing:border-box">
+  <input id="clienteWhats" placeholder="WhatsApp del cliente Ej: 78920901"
+   inputmode="tel" style="width:100%;margin:4px 0;padding:10px;box-sizing:border-box">`;
+ btn.before(d);
+},600);
+
+datosTicket=function(){
+ const btnA=[...document.querySelectorAll('button')]
+  .find(b=>b.textContent.includes('Anular')&&b.offsetParent);
+ let m=btnA;
+ while(m&&getComputedStyle(m).position!=='fixed')m=m.parentElement;
+ if(!m){m=btnA;for(let i=0;i<10&&m;i++)m=m.parentElement;}
+ const texto=m?m.innerText:'';
+ const lineas=texto.split('\n').map(s=>s.trim()).filter(Boolean);
+ const items=[];
+ const re=/([^\n]+?)\s*\n?\s*([\d.,]+)\s*[×x]\s*(?:Bs\s*)?([\d.,]+)\s*=\s*(?:Bs\s*)?([\d.,]+)/gi;
+ let mm;
+ while((mm=re.exec(texto))){
+  const nombre=mm[1].split('\n').pop().trim();
+  if(/Venta|Total|WhatsApp|Anular/i.test(nombre))continue;
+  items.push({nombre,cant:mm[2],precio:mm[3],sub:mm[4]});
+ }
+ return {
+  fecha:(lineas.find(s=>/^Venta\s/i.test(s))||'').replace(/^Venta\s*/i,''),
+  pago:lineas.find(s=>/Total\s*Bs/i.test(s))||'',
+  cliente:document.getElementById('clienteNombre')?.value.trim()||'',
+  whats:document.getElementById('clienteWhats')?.value.trim()||'',
+  items,lineas
+ };
+};
+htmlTicket=function(d){
+ return `<div style="font-family:Arial;width:72mm;margin:auto;text-align:center">
+ <img src="ICONO.jpg" style="width:58mm">
+ <h2 style="margin:6px 0 0">NOTA DE VENTA</h2>
+ <div>(sin valor fiscal)</div>
+ <div style="font-size:12px;line-height:1.35;margin-top:6px">
+ ALMACEN ABRIL 1. JUAN DE LA ROSA #322 (lado Bodegón)<br>
+ ALMACEN ABRIL 2. FELIX ARANIBAR<br>
+ (Casi rotonda El Cristo / Frente al surtidor El Cristo)<br>
+ <b>Pedidos: 78920901 - 65395460</b></div><hr>
+ <div style="text-align:left;font-size:13px">
+ Fecha: ${d.fecha}<br>
+ ${d.cliente?'Cliente: <b>'+d.cliente+'</b><br>':''}
+ ${d.whats?'WhatsApp: '+d.whats+'<br>':''}</div><hr>
+ <table style="width:100%;font-size:13px;border-collapse:collapse">
+ <tr style="border-bottom:1px solid #000">
+ <th align="left" style="width:42%">Producto</th>
+ <th style="width:13%">Cant.</th>
+ <th style="width:22%">Precio unit.</th>
+ <th align="right" style="width:23%">Total</th></tr>
+ ${d.items.map(i=>`<tr>
+ <td align="left" style="padding:5px 0">${i.nombre}</td>
+ <td align="center">${i.cant}</td>
+ <td align="center">Bs ${i.precio}</td>
+ <td align="right">Bs ${i.sub}</td></tr>`).join('')}
+ </table><hr>
+ <h3>${d.pago}</h3><p>¡Gracias por su compra!</p></div>`;
+};
+</script>
 </body></html>
