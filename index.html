@@ -2473,4 +2473,33 @@ document.addEventListener('click',function(e){
   setTimeout(()=>{ btn.disabled=false; },8000);
 },true);
 </script>
+ <script>
+/* ===== PARCHE: ajustar total real de la recepción ===== */
+window.ajustarTotalReal=function(){
+  const real=parseFloat(document.getElementById('totalRealRec').value);
+  if(!real || real<=0){ alert('Pon el total real, ej: 10'); return; }
+  if(!recItems || !recItems.length){ alert('Primero agrega el producto a la recepción'); return; }
+  const actual=recItems.reduce((s,x)=>s+(Number(x.cantidad)||0)*(Number(x.costo)||0),0);
+  if(actual<=0){ alert('El total actual es 0'); return; }
+  const factor=real/actual;
+  recItems.forEach(x=>{ x.costo=(Number(x.costo)||0)*factor; });
+  dibujarRec();
+  alert('✅ Total ajustado a Bs '+real.toFixed(2));
+};
+setInterval(()=>{
+  const v=document.getElementById('vista');
+  if(!v || !v.innerHTML.includes('Total a pagar')) return;
+  if(document.getElementById('totalRealRec')) return;
+  const btn=[...v.querySelectorAll('button')].find(b=>b.textContent.includes('REVISAR Y CONFIRMAR'));
+  if(!btn) return;
+  const d=document.createElement('div');
+  d.className='card';
+  d.style.margin='10px 0';
+  d.innerHTML=`<b>💰 ¿El total no cuadra por redondeo?</b><br>
+  Total real que pagaste Bs <input id="totalRealRec" type="number" step="0.01" placeholder="Ej: 10" style="width:120px">
+  <button class="verde" onclick="ajustarTotalReal()">AJUSTAR TOTAL</button>
+  <br><small>Ej: 12 Super Glue por Bs 10, pones 10 y te lo deja en 10, no en 9.96</small>`;
+  btn.parentNode.insertBefore(d,btn);
+},400);
+</script>
 </body></html>
