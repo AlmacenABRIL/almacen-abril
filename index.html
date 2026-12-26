@@ -2494,4 +2494,11 @@ document.addEventListener('click',function(e){
   }catch(err){ console.log('aviso duplicado',err); }
 },true);
 </script>
+ <script>
+window.abrirModal=function(html){
+  document.getElementById('modal').innerHTML=
+  '<div style="position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px" onclick="if(event.target===this)cerrarModal()">'+
+  '<div style="background:#fff;color:#111;max-width:540px;width:100%;max-height:90vh;overflow:auto;border-radius:14px;padding:20px;font-family:sans-serif">'+html+'</div></div>';
+};
+</script>
 </body></html>
