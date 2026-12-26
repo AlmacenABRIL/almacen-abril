@@ -2940,4 +2940,42 @@ async function imagenTicketInforme(modal){
  },'image/png');
 }
 </script>
+ <script>
+/* v7.3.1 informe orden + ticket, segun pantalla real */
+setInterval(()=>{
+ /* ORDEN: Ventas del periodo debajo de los cuadros resumen */
+ const tit=[...document.querySelectorAll('h1,h2,h3,h4,div,b')]
+  .find(e=>e.children.length===0&&e.textContent.trim()==='Ventas del periodo');
+ const lab=[...document.querySelectorAll('*')]
+  .find(e=>e.children.length===0&&e.textContent.includes('sin fiado'));
+ if(tit&&lab){
+  let card=tit.closest('.card')||tit.parentElement;
+  let caja=lab;
+  while(caja.parentElement&&caja.parentElement.children.length<3)caja=caja.parentElement;
+  const fila=caja.parentElement;
+  if(card!==fila&&fila&&card.parentElement===fila.parentElement&&
+     fila.nextElementSibling!==card)fila.after(card);
+ }
+ /* TICKET: ventana Venta fecha... WhatsApp / Anular toda */
+ const btnW=[...document.querySelectorAll('button')]
+  .find(b=>b.textContent.trim()==='WhatsApp'&&b.offsetParent);
+ if(!btnW)return;
+ const modal=btnW.parentElement;
+ if(modal.querySelector('#btnTicketInforme'))return;
+ const d=document.createElement('div');
+ d.innerHTML=`<button id="btnTicketInforme" class="verde" style="width:100%;margin:6px 0">🖨️ IMPRIMIR TICKET</button>
+ <button id="btnImagenInforme" style="width:100%;margin:6px 0;background:#128c7e;color:#fff">📸 ENVIAR IMAGEN A WHATSAPP</button>`;
+ btnW.before(d);
+ document.getElementById('btnTicketInforme').onclick=()=>imprimirTicketInforme(modal);
+ document.getElementById('btnImagenInforme').onclick=()=>imagenTicketInforme(modal);
+},600);
+
+function lineasTicket(modal){
+ const excluir=['WhatsApp','Anular toda','Devolver','IMPRIMIR TICKET','ENVIAR IMAGEN A WHATSAPP'];
+ const txt=modal.innerText.split('\n').map(s=>s.trim())
+  .filter(s=>s&&!excluir.some(x=>s.includes(x))&&!s.includes('Cerrar'));
+ return ['ALMACÉN ABRIL','------------------------------',...txt,
+  '------------------------------','¡Gracias por su compra!'];
+}
+</script>
 </body></html>
