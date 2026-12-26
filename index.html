@@ -3248,4 +3248,17 @@ datosTicket=function(){
  };
 };
 </script>
+ <script>
+/* v7.3.8 diagnostico temporal */
+const _htmlTicketAnterior=htmlTicket;
+htmlTicket=function(d){
+ let h=_htmlTicketAnterior(d);
+ if(!d.items.length){
+  h=h.replace('</table>',
+   `<tr><td colspan="4" align="left" style="font-size:11px">
+    DIAGNOSTICO:<br>${(d.lineas||[]).join('<br>')}</td></tr></table>`);
+ }
+ return h;
+};
+</script>
 </body></html>
