@@ -3587,4 +3587,32 @@ setInterval(()=>{
  document.body.appendChild(b);
 },600);
 </script>
+ <script>
+/* diagnostico temporal ventas */
+setInterval(()=>{
+ if(document.getElementById('btnDiag'))return;
+ const ref=[...document.querySelectorAll('button')]
+  .find(b=>b.textContent.includes('DESCARGAR EXCEL'));
+ if(!ref)return;
+ const b=document.createElement('button');
+ b.id='btnDiag';b.textContent='🔍 DIAGNOSTICO';
+ b.style.cssText='margin-left:8px;background:#000;color:#fff;font-weight:bold';
+ ref.after(b);
+ b.onclick=()=>{
+  let txt='LOCALSTORAGE:\n';
+  for(let i=0;i<localStorage.length;i++){
+   const k=localStorage.key(i);
+   const v=localStorage.getItem(k)||'';
+   txt+=`\n[${k}] largo=${v.length}\n${v.slice(0,600)}\n`;
+  }
+  txt+='\n\nVARIABLES GLOBALES:\n';
+  Object.keys(window).filter(k=>/venta|db|dato|estado|tienda|usuario/i.test(k))
+   .forEach(k=>{try{txt+=k+': '+String(window[k]).slice(0,200)+'\n';}catch(e){}});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([txt],{type:'text/plain'}));
+  a.download='diagnostico.txt';a.click();
+  alert('Descargado diagnostico.txt\nÁbrelo y mándame captura de lo que dice.');
+ };
+},600);
+</script>
 </body></html>
