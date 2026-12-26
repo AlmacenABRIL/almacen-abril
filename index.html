@@ -2775,7 +2775,7 @@ cobrar=async function(metodo,forzar){
    if(metodo=='fiado'&&v.cliente_id!=clienteId)continue;
    const {data:its}=await sb.from('venta_items').select('*').eq('venta_id',v.id);
    const f2=(its||[]).map(i=>norm(i.nombre)+'|'+i.cantidad+'|'+(+i.precio).toFixed(2)).sort().join(';');
-   if(f2===firma){
+   if(f2===firma && (Date.now()-new Date(v.created_at).getTime())<120000){
     return confirmar('⚠️ YA SE HIZO',
      'Esto es IDÉNTICO a un '+(metodo=='fiado'?'fiado':'venta')+' de hoy a las '+
      new Date(v.created_at).toLocaleTimeString()+' por '+bs(v.total)+'. ¿Estás seguro de registrarlo otra vez?',
