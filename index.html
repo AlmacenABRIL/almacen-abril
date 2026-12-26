@@ -3427,4 +3427,24 @@ setInterval(()=>{
  };
 },600);
 </script>
+ <script>
+/* v7.5.2 respaldo cada manana al abrir */
+setTimeout(()=>{
+ const hoy=new Date().toISOString().slice(0,10);
+ if(localStorage.getItem('ultimoRespaldo')===hoy)return;
+ const esCelular=/Android|iPhone|iPad/i.test(navigator.userAgent);
+ if(!esCelular){
+  hacerRespaldo(false);
+  alert('💾 Respaldo de hoy guardado en Descargas:\nrespaldo-almacen-abril-'+hoy+'.json');
+ }else{
+  const d=document.createElement('div');
+  d.style.cssText='position:fixed;top:0;left:0;right:0;z-index:99999;background:#6a1b9a;color:#fff;padding:14px;text-align:center;font-weight:bold';
+  d.innerHTML='💾 Respaldo de hoy pendiente<br><button id="btnRespaldoManana" style="margin-top:8px;padding:10px 18px;font-weight:bold">MANDAR RESPALDO A WHATSAPP / DRIVE</button>';
+  document.body.appendChild(d);
+  document.getElementById('btnRespaldoManana').onclick=async()=>{
+   await hacerRespaldo(true);d.remove();
+  };
+ }
+},1500);
+</script>
 </body></html>
