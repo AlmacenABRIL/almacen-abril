@@ -3183,4 +3183,40 @@ htmlTicket=function(d){
  <h3>${d.pago}</h3><p>¡Gracias por su compra!</p></div>`;
 };
 </script>
+ <script>
+/* v7.3.6 productos desde los datos de la venta */
+function _itemsDeVenta(totalBuscado){
+ let encontrado=null;
+ function revisar(o){
+  if(encontrado||!o||typeof o!=='object')return;
+  const arr=o.items||o.productos||o.detalle||o.carrito||o.lineas;
+  const tot=parseFloat(o.total??o.monto??o.importe);
+  if(Array.isArray(arr)&&arr.length&&Math.abs(tot-totalBuscado)<0.01){
+   encontrado=arr;return;
+  }
+  Object.values(o).forEach(revisar);
+ }
+ for(let i=0;i<localStorage.length;i++){
+  try{revisar(JSON.parse(localStorage.getItem(localStorage.key(i))));}catch(e){}
+  if(encontrado)break;
+ }
+ if(!encontrado)return [];
+ return encontrado.map(i=>{
+  const cant=parseFloat(i.cantidad??i.cant??i.qty??i.unidades??1);
+  const precio=parseFloat(i.precio??i.precioUnitario??i.precioVenta??i.p??0);
+  const sub=parseFloat(i.subtotal??i.total??(cant*precio));
+  return {
+   nombre:i.nombre||i.producto||i.name||i.descripcion||'Producto',
+   cant:cant,precio:precio.toFixed(2),sub:sub.toFixed(2)
+  };
+ });
+}
+const _datosTicketAnterior=datosTicket;
+datosTicket=function(){
+ const d=_datosTicketAnterior();
+ const total=parseFloat((d.pago.match(/([\d.,]+)\s*$/)||[])[1]?.replace(',','.'));
+ if(total)d.items=_itemsDeVenta(total);
+ return d;
+};
+</script>
 </body></html>
