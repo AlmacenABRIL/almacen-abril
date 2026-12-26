@@ -2833,4 +2833,16 @@ leerFactura=async function(input){
  });
 };
 </script>
+ <script>
+/* v7.2.1 Enter en precio NO agrega tarjeta */
+document.addEventListener('keydown',e=>{
+ const enCuadro=e.target.matches?.('.precioEstaVenta,#carrito input,#recLista input');
+ if(!enCuadro)return;
+ if(['Enter','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)){
+   e.stopImmediatePropagation();
+   e.stopPropagation();
+   if(e.key==='Enter'){e.preventDefault();e.target.blur();}
+ }
+},true);
+</script>
 </body></html>
