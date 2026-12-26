@@ -3960,4 +3960,29 @@ _esInformeEmpleados=function(){
         !/Compras del periodo|Ventas del periodo/i.test(t);
 };
 </script>
+ <script>
+/* v7.4.9 elegir informe al descargar */
+async function _descargarElegido(){
+ const op=prompt(
+  '¿Qué informe descargas?\n\n1 = Ventas\n2 = Compras\n3 = Empleados\n\nEscribe 1, 2 o 3','2');
+ if(!op)return;
+ let r;
+ if(op.trim()==='2')r=await _excelComprasDetallado();
+ else if(op.trim()==='3')r=await _excelEmpleados();
+ else r=await _excelDetallado();
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(r.blob);a.download=r.nombre;a.click();
+}
+setInterval(()=>{
+ document.querySelectorAll('button').forEach(b=>{
+  const t=b.textContent.trim();
+  if(t.includes('DESCARGAR EXCEL')||t.includes('COMPARTIR EXCEL')){
+   b.onclick=async()=>{
+    try{await _descargarElegido();}
+    catch(e){alert('Error Excel: '+e.message);}
+   };
+  }
+ });
+},300);
+</script>
 </body></html>
