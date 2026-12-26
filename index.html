@@ -2468,9 +2468,15 @@ document.addEventListener('click',function(e){
   _recBloqueadaHasta=ahora+8000;
   _ultimaHuellaRec=huella;
   _ultimaHoraRec=ahora;
-  btn.disabled=true;
-  btn.textContent='⏳ Confirmando...';
-  setTimeout(()=>{ btn.disabled=false; },8000);
+    const textoOriginal=btn.textContent;
+  setTimeout(()=>{
+    btn.disabled=true;
+    btn.textContent='⏳ Confirmando...';
+    setTimeout(()=>{
+      btn.disabled=false;
+      btn.textContent=textoOriginal;
+    },4000);
+  },0);
 },true);
 </script>
  <script>
