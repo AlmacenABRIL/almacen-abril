@@ -3447,4 +3447,63 @@ setTimeout(()=>{
  }
 },1500);
 </script>
+ <script>
+/* v7.4.3 Excel botones arreglados */
+function _excelBlob(){
+ const fechas=[...document.querySelectorAll('input[type="date"]')]
+  .map(i=>i.value).filter(Boolean);
+ const texto=document.body.innerText;
+ const esCompras=/informe de compras/i.test(texto);
+ let html=`<html><head><meta charset="utf-8"></head><body>
+ <h2>ALMACÉN ABRIL - ${esCompras?'INFORME DE COMPRAS':'INFORME DE VENTAS'}</h2>
+ <p>Desde: ${fechas[0]||''} Hasta: ${fechas[1]||fechas[0]||''}</p>`;
+ const tablas=[...document.querySelectorAll('table')]
+  .filter(t=>t.getBoundingClientRect().width>0);
+ if(tablas.length){
+  tablas.forEach(t=>html+='<table border="1">'+t.innerHTML+'</table><br>');
+ }else{
+  html+='<table border="1">';
+  texto.split('\n').map(s=>s.trim()).filter(Boolean)
+   .forEach(l=>html+=`<tr><td>${l}</td></tr>`);
+  html+='</table>';
+ }
+ html+='</body></html>';
+ return {
+  blob:new Blob(['\ufeff'+html],{type:'application/vnd.ms-excel'}),
+  nombre:(esCompras?'informe-compras-':'informe-ventas-')+(fechas[0]||'hoy')+'.xls'
+ };
+}
+setInterval(()=>{
+ document.querySelectorAll('button').forEach(b=>{
+  const t=b.textContent.trim();
+  if(t.includes('DESCARGAR EXCEL')&&!b.dataset.ok){
+   b.dataset.ok='1';
+   b.onclick=()=>{
+    try{
+     const {blob,nombre}=_excelBlob();
+     const a=document.createElement('a');
+     a.href=URL.createObjectURL(blob);a.download=nombre;
+     document.body.appendChild(a);a.click();a.remove();
+    }catch(e){alert('Error Excel: '+e.message);}
+   };
+  }
+  if(t.includes('COMPARTIR EXCEL')&&!b.dataset.ok){
+   b.dataset.ok='1';
+   b.onclick=async()=>{
+    try{
+     const {blob,nombre}=_excelBlob();
+     const file=new File([blob],nombre,{type:'application/vnd.ms-excel'});
+     if(navigator.canShare&&navigator.canShare({files:[file]}))
+      await navigator.share({files:[file],title:nombre});
+     else{
+      const a=document.createElement('a');
+      a.href=URL.createObjectURL(blob);a.download=nombre;a.click();
+      alert('Excel descargado: '+nombre);
+     }
+    }catch(e){alert('Error Excel: '+e.message);}
+   };
+  }
+ });
+},600);
+</script>
 </body></html>
