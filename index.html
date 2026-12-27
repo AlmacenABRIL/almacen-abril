@@ -4813,4 +4813,84 @@ if(typeof _regTrabOrig=='function'){
 <script>
 /* v8.4: apaga para siempre el boton Usuarios */
 </script>
+ <script>
+/* v8.5: usuario sin correo, tarjetas claras, editar y eliminar */
+const _signInOrig=sb.auth.signInWithPassword.bind(sb.auth);
+sb.auth.signInWithPassword=function(o){
+ if(o&&o.email&&!o.email.includes('@'))o.email=o.email.trim().toLowerCase()+'@abril.local';
+ return _signInOrig(o);
+};
+setInterval(()=>{
+ const c=$('regCorreo');
+ if(c&&c.placeholder!='Usuario (ej: carrie)'){
+  c.placeholder='Usuario (ej: carrie)';c.type='text';
+  const fijar=[...document.querySelectorAll('button')].find(e=>e.textContent.includes('Fijar ubicación'));
+  if(fijar)fijar.parentNode.insertBefore(c.parentNode,fijar);
+ }
+ document.querySelectorAll('div').forEach(d=>{
+  if(d.dataset.trabOk||!d.textContent.includes('· mensual')&&!d.textContent.includes('· por hora'))return;
+  if(d.querySelector('div'))return;
+  const nombre=d.textContent.split(' T')[0].trim();
+  if(!nombre||nombre.length>40)return;
+  d.dataset.trabOk=1;
+  const b=document.createElement('span');
+  b.innerHTML=` <button class="gris" style="width:auto" onclick="tarjetaTrabajador('${nombre.replace(/'/g,"\\'")}')">👤 Rol y permisos</button>
+  <button class="gris" style="width:auto" onclick="editarTrabajador('${nombre.replace(/'/g,"\\'")}')">✏️ Editar</button>
+  <button class="rojo" style="width:auto" onclick="eliminarTrabajador('${nombre.replace(/'/g,"\\'")}')">🗑 Eliminar</button>`;
+  d.appendChild(b);
+ });
+},600);
+async function buscarTrabajador(nombre){
+ for(const t of ['empleados','trabajadores']){
+  const {data}=await sb.from(t).select('*').ilike('nombre',nombre);
+  if(data&&data.length)return{tabla:t,fila:data[0]};
+ }
+ return null;
+}
+async function tarjetaTrabajador(nombre){
+ const {data}=await sb.from('perfiles').select('*').ilike('nombre',nombre);
+ const u=data&&data[0];
+ if(!u)return aviso('Sin usuario',nombre+' no tiene usuario creado todavía. Regístrala de nuevo con usuario y clave, o dime y lo creamos aquí.');
+ $('modal').innerHTML=`<div class="modal"><div>
+ <h2>👤 ${esc(u.nombre)}</h2>
+ <p>Rol: <b>${esc(u.rol)}</b> · Tienda ${u.tienda_id} · ${u.activo===false?'⛔ Apagado':'✅ Activo'}</p>
+ <p>Toca una tarjeta para cambiarla:</p>
+ <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+ ${PERMISOS.map(p=>{const si=u.permisos&&u.permisos[p];
+  return `<button onclick="togglePermisoTarjeta('${u.id}','${p}',this)" style="background:${si?'#1b5e20':'#4a1414'}">${si?'✅ Puede':'⛔ No puede'}<br>${p}</button>`;}).join('')}
+ </div>
+ <button class="gris" onclick="cerrarModal()">Cerrar</button></div></div>`;
+}
+async function togglePermisoTarjeta(id,p,btn){
+ const {data:u}=await sb.from('perfiles').select('permisos').eq('id',id).single();
+ const permisos=(u&&u.permisos)||{};permisos[p]=!permisos[p];
+ await sb.from('perfiles').update({permisos}).eq('id',id);
+ btn.style.background=permisos[p]?'#1b5e20':'#4a1414';
+ btn.innerHTML=(permisos[p]?'✅ Puede':'⛔ No puede')+'<br>'+p;
+}
+async function editarTrabajador(nombre){
+ const r=await buscarTrabajador(nombre);
+ if(!r)return aviso('⚠️ No lo encontré','No hallé a '+nombre+' en la tabla de trabajadores.');
+ const f=r.fila;
+ $('modal').innerHTML=`<div class="modal"><div><h2>✏️ Editar ${esc(nombre)}</h2>
+ <label>Nombre</label><input id="edNombre" value="${esc(f.nombre||'')}" style="width:100%">
+ <label>WhatsApp</label><input id="edWhats" value="${esc(f.whatsapp||f.telefono||'')}" style="width:100%">
+ <label>Sueldo / tarifa Bs</label><input id="edSueldo" type="number" value="${f.sueldo||f.tarifa||f.monto||0}" style="width:100%">
+ <button class="verde" onclick="guardarTrabajador('${r.tabla}','${f.id}')">✓ GUARDAR</button>
+ <button class="gris" onclick="cerrarModal()">Cancelar</button></div></div>`;
+}
+async function guardarTrabajador(tabla,id){
+ const cambios={nombre:$('edNombre').value.trim()};
+ const {error}=await sb.from(tabla).update(cambios).eq('id',id);
+ cerrarModal();
+ aviso(error?'⚠️ Error':'✓ Guardado',error?error.message:'Recarga la pantalla para verlo.');
+}
+async function eliminarTrabajador(nombre){
+ if(!confirm('¿Eliminar a '+nombre+'? Se borra el trabajador y se apaga su usuario.'))return;
+ const r=await buscarTrabajador(nombre);
+ if(r)await sb.from(r.tabla).delete().eq('id',r.fila.id);
+ await sb.from('perfiles').update({activo:false}).ilike('nombre',nombre);
+ aviso('🗑 Eliminado',nombre+' ya no está. Recarga la pantalla.');
+}
+</script>
  </body></html>
