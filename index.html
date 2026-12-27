@@ -4347,4 +4347,22 @@ setInterval(()=>{
  if(carrito.length!==antes&&typeof dibujarCarrito=='function')dibujarCarrito();
 },500);
 </script>
+ <script>
+/* ===== PARCHE v6.37: Enter elige la tarjeta marcada ===== */
+window.addEventListener('keydown',e=>{
+ if(e.key!=='Enter')return;
+ const ae=document.activeElement;
+ const enBuscador=ae&&ae.id=='buscar';
+ const enTarjeta=ae&&ae.classList&&ae.classList.contains('prod');
+ if(!enBuscador&&!enTarjeta)return;
+ const tarjetas=[...document.querySelectorAll('.prod')];
+ if(!tarjetas.length)return;
+ let el=tarjetas.find(t=>/sel|activ|marcad|focus/i.test(t.className))||document.querySelector('.prod:focus')||tarjetas[0];
+ const oc=el.getAttribute('onclick')||'';
+ const m=oc.match(/agregar\(['"]?([^'")]+)['"]?\)/);
+ if(!m||m[1]=='undefined')return;
+ e.preventDefault();e.stopImmediatePropagation();
+ agregar(/^\d+$/.test(m[1])?Number(m[1]):m[1]);
+},true);
+</script>
  </body></html>
