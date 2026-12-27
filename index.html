@@ -5210,4 +5210,38 @@ crearAccesoTarjeta2=async function(nombre){
   data=='OK'?nombre+' entra con usuario '+usuario:(error?error.message:data));
 };
 </script>
+ <script>
+/* v9.5: el boton Rol y permisos abre la ventana nueva si o si */
+async function abrirRolV95(nombre){
+ const {data}=await sb.from('perfiles').select('*').ilike('nombre',nombre);
+ const u=data&&data[0];
+ if(u){
+  $('modal').innerHTML=`<div class="modal"><div style="max-height:92vh;overflow:auto;width:min(760px,96vw)">
+  <h2>👤 ${esc(u.nombre)}</h2><p>Tienda ${u.tienda_id}</p>
+  ${selectorRol('cambiarRol',u.rol)}<h3>Qué puede hacer</h3>
+  ${tarjetasPermisos(u.permisos||{})}
+  <button class="verde" style="font-size:18px;padding:15px" onclick="guardarRolTarjetas('${u.id}')">✓ GUARDAR ROL Y PERMISOS</button>
+  <button class="gris" onclick="cerrarModal()">Cerrar</button></div></div>`;
+ }else{
+  $('modal').innerHTML=`<div class="modal"><div style="max-height:92vh;overflow:auto;width:min(760px,96vw)">
+  <h2>👤 ${esc(nombre)}</h2><p>Créale o vincúlale su acceso aquí:</p>
+  ${selectorRol('rpRol','empleado')}
+  <label>Usuario (ej: israg)</label><input id="rpUsuario" style="width:100%">
+  <label>Clave</label><input id="rpClave" style="width:100%">
+  <h3>Qué puede hacer</h3>${tarjetasPermisos(ROLES.empleado.permisos)}
+  <button class="verde" style="font-size:18px;padding:15px" onclick="crearAccesoTarjeta2('${nombre.replace(/'/g,"\\'")}')">✓ CREAR / VINCULAR ACCESO</button>
+  <button class="gris" onclick="cerrarModal()">Cancelar</button></div></div>`;
+ }
+ document.querySelectorAll('[data-perm]').forEach(pintarTarjeta);
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');
+ if(!b||!b.textContent.includes('Rol y permisos'))return;
+ e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+ let n=b,nombre='';
+ while(n&&!nombre){n=n.parentElement;
+  if(n){const m=n.innerText&&n.innerText.match(/^(.+?)\s+T[12]\s·/m);if(m)nombre=m[1].trim();}}
+ if(nombre)abrirRolV95(nombre);
+},true);
+</script>
  </body></html>
