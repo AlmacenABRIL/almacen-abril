@@ -4338,4 +4338,13 @@ document.addEventListener('click',e=>{
  if(e.target.closest('.prod'))focoBuscar33();
 },true);
 </script>
+ <script>
+/* ===== PARCHE v6.36: limpiar items vacios del carrito ===== */
+setInterval(()=>{
+ if(typeof carrito=='undefined'||!Array.isArray(carrito))return;
+ const antes=carrito.length;
+ carrito=carrito.filter(i=>i&&i.nombre&&i.id);
+ if(carrito.length!==antes&&typeof dibujarCarrito=='function')dibujarCarrito();
+},500);
+</script>
  </body></html>
