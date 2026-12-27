@@ -590,22 +590,41 @@ async function importarExcel(input){
 }
 
 /* ===== RECEPCIONAR ===== */
+function calcRec(){
+  const paq=+$('recPaquetes').value||0, uxp=+$('recUxP').value||0;
+  if(uxp)localStorage.setItem('recUxP',uxp);
+  const cant=paq&&uxp?paq*uxp:paq;
+  $('recCantidad').value=cant||'';
+  const tot=+$('recTotalPagado').value||0;
+  if(tot&&cant)$('recCosto').value=(tot/cant).toFixed(2);
+}
+function flechasRec(e){
+  const btns=[...document.querySelectorAll('#recResultados button')];
+  if(!btns.length)return;
+  const i=btns.indexOf(document.activeElement);
+  if(e.key==='ArrowDown'){e.preventDefault();(btns[i+1]||btns[0]).focus();}
+  if(e.key==='ArrowUp'){e.preventDefault();(btns[i-1]||btns[btns.length-1]).focus();}
+}
 function vistaRecepcionar(){
- $('vista').innerHTML=`<div class="card"><h3>Recepcionar productos - Tienda ${tienda()}</h3>
- <label>Proveedor</label><input id="proveedor" placeholder="Ej: PIL" style="width:100%">
- <form onsubmit="agregarRecepcion(event)">
- <label>Buscar producto existente</label>
- <input id="recBuscar" placeholder="Escribe el nombre..." oninput="dibujarRecBuscar()" style="width:100%">
- <div id="recResultados"></div>
- <label>Nombre (si es nuevo, escríbelo aquí)</label><input id="recNombre">
- <label>Categoría</label><select id="recCat">${[...new Set(productos.map(p=>p.categoria||'VARIOS'))].map(c=>`<option>${esc(c)}</option>`).join('')}</select>
- <label>Cantidad</label><input id="recCantidad" type="number" step="any" required>
- <label>De esa cantidad, cuántas van a la otra tienda</label><input id="recOtra" type="number" step="any" value="0">
- <label>Costo por unidad Bs</label><input id="recCosto" type="number" step="any" required>
- <label>Precio de venta Bs</label><input id="recPrecio" type="number" step="any" required>
- <button class="azul">+ Agregar a la recepción</button></form>
- <div id="recLista"></div></div>`;
- window._recId=null;dibujarRec();
+  const L='display:block;margin:16px 0 6px', I='display:block;width:100%;box-sizing:border-box;padding:13px';
+  $('vista').innerHTML=`<div class="card"><h3>Recepcionar productos · Tienda ${tienda()}</h3>
+  <label style="${L}">Proveedor</label><input id="proveedor" placeholder="Ej: PIL" style="${I}">
+  <form onsubmit="agregarRecepcion(event)">
+  <label style="${L}">Buscar producto existente</label>
+  <input id="recBuscar" placeholder="Escribe el nombre..." oninput="dibujarRecBuscar()" onkeydown="flechasRec(event)" style="${I}" autocomplete="off">
+  <div id="recResultados" onkeydown="flechasRec(event)"></div>
+  <label style="${L}">Nombre (si es nuevo, escríbelo aquí)</label><input id="recNombre" style="${I}">
+  <label style="${L}">Categoría</label><select id="recCat" style="${I}">${[...new Set(productos.map(p=>p.categoria||'VARIOS'))].map(c=>`<option>${esc(c)}</option>`).join('')}</select>
+  <label style="${L}">Paquetes / cajas</label><input id="recPaquetes" type="number" step="any" oninput="calcRec()" style="${I}">
+  <label style="${L}">Unidades por paquete</label><input id="recUxP" type="number" step="any" value="${localStorage.getItem('recUxP')||''}" oninput="calcRec()" style="${I}">
+  <label style="${L}">Cantidad total</label><input id="recCantidad" type="number" step="any" required readonly style="${I}">
+  <input id="recOtra" type="hidden" value="0">
+  <label style="${L}">Total pagado Bs</label><input id="recTotalPagado" type="number" step="any" oninput="calcRec()" style="${I}">
+  <label style="${L}">Costo por unidad Bs</label><input id="recCosto" type="number" step="any" required readonly style="${I}">
+  <label style="${L}">Precio de venta Bs</label><input id="recPrecio" type="number" step="any" required style="${I}">
+  <button class="azul" style="display:block;width:100%;margin-top:18px;padding:14px">+ Agregar a la recepción</button></form>
+  <div id="recLista"></div></div>`;
+  window._recId=null;dibujarRec();
 }
 function dibujarRecBuscar(){
  const q=$('recBuscar').value.toLowerCase();
