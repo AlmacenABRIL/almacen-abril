@@ -4579,4 +4579,59 @@ dibujarCarrito();
  };
 })();
 </script>
+ <script>
+/* ===== PARCHE v6.52: punto 10 compras Ayer + Desde-Hasta ===== */
+window.vistaCompras=async function(dias=30,desdeTxt='',hastaTxt=''){
+ const carga=document.createElement('div');
+ carga.textContent='⏳ Cargando compras...';
+ carga.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.7);color:#ffb300;font-size:28px;font-weight:900;display:flex;align-items:center;justify-content:center;z-index:999';
+ document.body.appendChild(carga);
+ try{
+  let ini,fin;
+  if(desdeTxt&&hastaTxt){ini=new Date(desdeTxt+'T00:00:00');fin=new Date(hastaTxt+'T00:00:00');fin.setDate(fin.getDate()+1);}
+  else if(dias==-1){fin=new Date();fin.setHours(0,0,0,0);ini=new Date(fin);ini.setDate(ini.getDate()-1);}
+  else{fin=new Date();fin.setHours(0,0,0,0);fin.setDate(fin.getDate()+1);ini=new Date(fin);ini.setDate(ini.getDate()-dias);}
+  const {data:recs,error}=await sb.from('recepciones').select('*')
+   .gte('created_at',ini.toISOString()).lt('created_at',fin.toISOString())
+   .order('created_at',{ascending:false});
+  if(error)throw error;
+  const ids=(recs||[]).map(r=>r.id);let items=[];
+  if(ids.length){const r=await sb.from('recepcion_items').select('*').in('recepcion_id',ids);items=r.data||[];}
+  const fmt=n=>'Bs '+(+n||0).toFixed(2);
+  const tot=(recs||[]).reduce((a,r)=>a+ +r.total,0);
+  const pag=(recs||[]).reduce((a,r)=>a+ +r.pagado,0);
+  const f=x=>x.toISOString().slice(0,10);
+  const hasta=new Date(fin);hasta.setDate(hasta.getDate()-1);
+  const fechaTxt=ini.toLocaleDateString('es-BO',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  const fechaFin=hasta.toLocaleDateString('es-BO',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  let html=tabsInf('compras')+`<div class="card"><h3>Compras</h3>
+  <p><button class="claro" onclick="vistaCompras(1)">Hoy</button>
+  <button class="claro" onclick="vistaCompras(-1)">Ayer</button>
+  <button class="claro" onclick="vistaCompras(7)">Semana</button>
+  <button class="claro" onclick="vistaCompras(30)">Mes</button></p>
+  <p>Desde <input type="date" id="compDesde" value="${f(ini)}">
+  Hasta <input type="date" id="compHasta" value="${f(hasta)}">
+  <button onclick="vistaCompras(0,document.getElementById('compDesde').value,document.getElementById('compHasta').value)">Ver</button></p></div>
+  <div style="text-align:center;font-size:30px;font-weight:900;color:#ffb300;padding:10px 0;text-transform:capitalize">${f(ini)==f(hasta)?fechaTxt:fechaTxt+' — '+fechaFin}</div>
+  <div class="kpis">
+  <div class="kpi">Total comprado<b>${fmt(tot)}</b></div>
+  <div class="kpi">Pagado<b>${fmt(pag)}</b></div>
+  <div class="kpi">Debiendo<b>${fmt(Math.max(0,tot-pag))}</b></div>
+  <div class="kpi">Nº compras<b>${(recs||[]).length}</b></div></div>`;
+  if(!(recs||[]).length)html+='<div class="card">No hay compras en este periodo.</div>';
+  for(const r of (recs||[])){
+   const its=items.filter(i=>i.recepcion_id==r.id);
+   html+=`<div class="card"><b>${esc(r.proveedor||'Sin proveedor')}</b> · Tienda ${r.tienda_id}<br>
+   ${new Date(r.created_at).toLocaleString()}<br>
+   Total <b>${fmt(r.total)}</b> · Pagado ${fmt(r.pagado)} · Debiendo ${fmt(Math.max(0,r.total-r.pagado))}<br>`+
+   its.map(i=>`• ${esc(i.nombre)} × ${i.cantidad} a ${fmt(i.costo)} = ${fmt(i.cantidad*i.costo)}`).join('<br>')+
+   (typeof borrarCompra=='function'?`<br><button class="rojo" onclick="borrarCompra('${r.id}')">Borrar compra</button>`:'')+
+   '</div>';
+  }
+  $('vista').innerHTML=html;
+ }catch(err){
+  $('vista').innerHTML='<div class="card"><h3>⚠️ Error en Compras</h3><p>'+esc(err.message||err)+'</p></div>';
+ }finally{carga.remove();}
+};
+</script>
  </body></html>
