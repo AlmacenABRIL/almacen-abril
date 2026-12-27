@@ -4893,4 +4893,117 @@ async function eliminarTrabajador(nombre){
  aviso('🗑 Eliminado',nombre+' ya no está. Recarga la pantalla.');
 }
 </script>
+ <script>
+/* v8.6: registrar trabajador en ventana propia, tarjetas grandes */
+let _fotoTrab='';
+setInterval(()=>{
+ const tit=[...document.querySelectorAll('*')].find(e=>e.children.length==0&&e.textContent.trim()=='Registrar trabajador');
+ if(tit&&!$('btnNuevoTrab')){
+  const card=tit.parentNode;
+  [...card.children].forEach(h=>{if(h!==tit)h.style.display='none';});
+  const b=document.createElement('button');
+  b.id='btnNuevoTrab';b.textContent='➕ Registrar trabajador';
+  b.style.cssText='font-size:20px;padding:18px;margin-top:10px';
+  b.onclick=()=>ventanaTrabajador();
+  card.appendChild(b);
+ }
+},600);
+function tarjetasPermisos(sel){
+ return `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin:10px 0">
+ ${PERMISOS.map(p=>`<button type="button" data-perm="${p}" onclick="this.dataset.on=this.dataset.on=='1'?'0':'1';pintarTarjeta(this)"
+  data-on="${sel&&sel[p]?'1':'0'}" style="min-height:84px;font-size:17px;border-radius:14px"></button>`).join('')}</div>`;
+}
+function pintarTarjeta(b){
+ const si=b.dataset.on=='1';
+ b.style.background=si?'#1b5e20':'#333a45';
+ b.innerHTML=(si?'✅<br>':'⛔<br>')+b.dataset.perm;
+}
+function ventanaTrabajador(){
+ _fotoTrab='';
+ $('modal').innerHTML=`<div class="modal"><div style="max-height:92vh;overflow:auto;width:min(760px,96vw)">
+ <h2>➕ Registrar trabajador</h2>
+ <label>Nombre *</label><input id="ntNombre" style="width:100%">
+ <label>Celular / WhatsApp</label><input id="ntCelular" style="width:100%">
+ <label>Correo (opcional)</label><input id="ntCorreo" style="width:100%">
+ <label>Foto</label><input id="ntFoto" type="file" accept="image/*" style="width:100%">
+ <img id="ntFotoPrev" style="max-width:160px;border-radius:12px;display:none">
+ <label>Referencias</label><textarea id="ntRef" style="width:100%" placeholder="Quién lo recomienda, dónde trabajó antes..."></textarea>
+ <h3>Horario y pago (opcional)</h3>
+ <label>Tipo</label><select id="ntTipo" style="width:100%"><option value="mensual">Mensual</option><option value="por hora">Por hora</option><option value="esporadico">Esporádico (por día)</option></select>
+ <label>Sueldo o tarifa Bs (opcional)</label><input id="ntSueldo" type="number" style="width:100%">
+ <label>Ingreso</label><input id="ntIngreso" type="time" style="width:100%">
+ <label>Salida</label><input id="ntSalida" type="time" style="width:100%">
+ <label>Tienda</label><select id="ntTienda" style="width:100%"><option value="1">Tienda 1</option><option value="2">Tienda 2</option></select>
+ <h3>🔑 Acceso al sistema</h3>
+ <label>Usuario (ej: carrie)</label><input id="ntUsuario" style="width:100%">
+ <label>Clave</label><input id="ntClave" style="width:100%">
+ ${tarjetasPermisos({vender:1,fiados:1,envases:1})}
+ <button class="verde" style="font-size:19px;padding:16px" onclick="guardarNuevoTrabajador(this)">✓ REGISTRAR</button>
+ <button class="gris" onclick="cerrarModal()">Cancelar</button></div></div>`;
+ document.querySelectorAll('[data-perm]').forEach(pintarTarjeta);
+ $('ntFoto').onchange=e=>{
+  const f=e.target.files[0];if(!f)return;
+  const r=new FileReader();
+  r.onload=()=>{_fotoTrab=r.result;$('ntFotoPrev').src=_fotoTrab;$('ntFotoPrev').style.display='block';};
+  r.readAsDataURL(f);
+ };
+}
+async function guardarNuevoTrabajador(btn){
+ const nombre=$('ntNombre').value.trim();
+ if(!nombre)return aviso('⚠️ Falta el nombre','Es lo único obligatorio.');
+ btn.disabled=true;
+ const fila={nombre,whatsapp:$('ntCelular').value.trim(),correo:$('ntCorreo').value.trim(),
+  referencias:$('ntRef').value.trim(),foto:_fotoTrab,tienda_id:+$('ntTienda').value,
+  tipo:$('ntTipo').value,sueldo:+$('ntSueldo').value||null,
+  ingreso:$('ntIngreso').value||null,salida:$('ntSalida').value||null};
+ let ok=false,ultimoError='';
+ for(const t of ['empleados','trabajadores']){
+  let r=await sb.from(t).insert(fila);
+  if(r.error){const f2={nombre,tienda_id:fila.tienda_id};r=await sb.from(t).insert(f2);}
+  if(!r.error){ok=true;break;}
+  ultimoError=r.error.message;
+ }
+ const usuario=$('ntUsuario').value.trim().toLowerCase(),clave=$('ntClave').value;
+ if(usuario&&clave){
+  const permisos={};document.querySelectorAll('[data-perm]').forEach(b=>permisos[b.dataset.perm]=b.dataset.on=='1');
+  const email=usuario.includes('@')?usuario:usuario+'@abril.local';
+  const r=await fetch(sb.supabaseUrl+'/auth/v1/signup',{method:'POST',
+   headers:{apikey:sb.supabaseKey,'Content-Type':'application/json'},
+   body:JSON.stringify({email,password:clave})});
+  const j=await r.json();
+  if(r.ok&&j.id)await sb.from('perfiles').insert({id:j.id,nombre,rol:'empleado',
+   tienda_id:+$('ntTienda').value,permisos,activo:true});
+  else ultimoError=j.msg||j.message||ultimoError;
+ }
+ cerrarModal();
+ aviso(ok?'✓ Trabajador registrado':'⚠️ Revisa',ok?nombre+' quedó guardado. Recarga Empleados.':ultimoError);
+}
+const _editarOrig=editarTrabajador;
+editarTrabajador=async function(nombre){
+ await _editarOrig(nombre);
+ const modal=document.querySelector('.modal > div');
+ if(!modal||$('edUsuario'))return;
+ const d=document.createElement('div');
+ d.innerHTML=`<h3>🔑 Acceso al sistema</h3>
+ <label>Usuario nuevo (ej: carrie)</label><input id="edUsuario" style="width:100%">
+ <label>Clave nueva</label><input id="edClave" style="width:100%">
+ <button class="verde" onclick="crearAccesoEditado('${nombre.replace(/'/g,"\\'")}')">Crear / cambiar acceso</button>`;
+ modal.insertBefore(d,modal.lastElementChild);
+};
+async function crearAccesoEditado(nombre){
+ const usuario=$('edUsuario').value.trim().toLowerCase(),clave=$('edClave').value;
+ if(!usuario||clave.length<6)return aviso('⚠️ Falta usuario o clave','Clave mínimo 6.');
+ const email=usuario.includes('@')?usuario:usuario+'@abril.local';
+ const r=await fetch(sb.supabaseUrl+'/auth/v1/signup',{method:'POST',
+  headers:{apikey:sb.supabaseKey,'Content-Type':'application/json'},
+  body:JSON.stringify({email,password:clave})});
+ const j=await r.json();
+ if(!r.ok||!j.id)return aviso('⚠️ No se creó',j.msg||j.message||'Ese usuario ya existe.');
+ const {data:viejo}=await sb.from('perfiles').select('*').ilike('nombre',nombre);
+ const permisos=(viejo&&viejo[0]&&viejo[0].permisos)||{vender:true,fiados:true,envases:true};
+ if(viejo&&viejo[0])await sb.from('perfiles').delete().eq('id',viejo[0].id);
+ await sb.from('perfiles').insert({id:j.id,nombre,rol:'empleado',tienda_id:tienda(),permisos,activo:true});
+ cerrarModal();aviso('✓ Acceso listo',nombre+' entra con usuario '+usuario+' y su clave nueva.');
+}
+</script>
  </body></html>
