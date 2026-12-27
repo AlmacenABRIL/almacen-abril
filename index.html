@@ -25,7 +25,30 @@ nav button{flex:1;min-width:130px}
 #login input{width:100%;margin:8px 0}#login button{width:100%}
 main{padding:14px}.grid{display:grid;grid-template-columns:1fr 340px;gap:14px}
 @media(max-width:800px){.grid{grid-template-columns:1fr}}
-.card{background:#14141f;border:1px solid #26263c;border-radius:16px;padding:14px;margin-bottom:14px}
+.card{background:#14141f;border:1px solid #26263c;border-radius:16px;padding:14px;<script>
+/* v7.6: costo fijo donde sea que este + alerta venta<costo */
+setInterval(()=>{
+ document.querySelectorAll('input').forEach(inp=>{
+  const antes=(inp.previousSibling&&inp.previousSibling.textContent)||'';
+  const lab=inp.previousElementSibling?inp.previousElementSibling.textContent:'';
+  if(antes.includes('Costo por unidad')||lab.includes('Costo por unidad')){
+   if(!inp.dataset.costoFijo&&+inp.value>0)inp.dataset.costoFijo=inp.value;
+   if(inp.dataset.costoFijo)inp.value=inp.dataset.costoFijo;
+   inp.readOnly=true;inp.style.opacity='.55';
+  }
+  if(antes.includes('(editable)')&&!inp.dataset.alerta){
+   inp.dataset.alerta=1;
+   inp.addEventListener('change',()=>{
+    const card=inp.closest('.card')||document;
+    const costoInp=[...card.querySelectorAll('input')].find(x=>x.dataset.costoFijo);
+    const costo=costoInp?+costoInp.dataset.costoFijo:0;
+    if(costo&&+inp.value>0&&+inp.value<costo)
+     aviso('⚠️ PRECIO MENOR QUE EL COSTO','Vas a vender a Bs '+inp.value+' algo que te costó Bs '+costo+'. Pierdes plata en cada unidad.');
+   });
+  }
+ });
+},300);
+</script>margin-bottom:14px}
 .menuPrincipal{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
 .menuPrincipal button{height:110px;font-size:24px}
 #productos{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;margin-top:10px}
@@ -4536,5 +4559,29 @@ dibujarCarrito();
   return _confRecOrig(...a);
  };
 })();
+</script>
+ <script>
+/* v7.6: costo fijo donde sea que este + alerta venta<costo */
+setInterval(()=>{
+ document.querySelectorAll('input').forEach(inp=>{
+  const antes=(inp.previousSibling&&inp.previousSibling.textContent)||'';
+  const lab=inp.previousElementSibling?inp.previousElementSibling.textContent:'';
+  if(antes.includes('Costo por unidad')||lab.includes('Costo por unidad')){
+   if(!inp.dataset.costoFijo&&+inp.value>0)inp.dataset.costoFijo=inp.value;
+   if(inp.dataset.costoFijo)inp.value=inp.dataset.costoFijo;
+   inp.readOnly=true;inp.style.opacity='.55';
+  }
+  if(antes.includes('(editable)')&&!inp.dataset.alerta){
+   inp.dataset.alerta=1;
+   inp.addEventListener('change',()=>{
+    const card=inp.closest('.card')||document;
+    const costoInp=[...card.querySelectorAll('input')].find(x=>x.dataset.costoFijo);
+    const costo=costoInp?+costoInp.dataset.costoFijo:0;
+    if(costo&&+inp.value>0&&+inp.value<costo)
+     aviso('⚠️ PRECIO MENOR QUE EL COSTO','Vas a vender a Bs '+inp.value+' algo que te costó Bs '+costo+'. Pierdes plata en cada unidad.');
+   });
+  }
+ });
+},300);
 </script>
  </body></html>
