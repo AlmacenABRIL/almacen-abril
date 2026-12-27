@@ -4625,4 +4625,43 @@ revisarRecepcion=function(){
  $('recOk').onclick=()=>{$('recOk').disabled=true;cerrarModal();confirmarRecepcion(proveedor,efectivo,qr);};
 };
 </script>
+ <script>
+/* v7.9: codigo de barras en Recepcion */
+setInterval(()=>{
+ const buscar=$('recBuscar');
+ if(!buscar||$('recCodigo'))return;
+ const d=document.createElement('div');
+ d.innerHTML='<label>Código de barras (escanea o escribe y Enter)</label>'
+  +'<input id="recCodigo" placeholder="Código de barras" style="width:100%">';
+ buscar.parentNode.insertBefore(d,buscar.previousElementSibling||buscar);
+ $('recCodigo').addEventListener('keydown',e=>{
+  if(e.key!='Enter')return;
+  e.preventDefault();
+  const cod=$('recCodigo').value.trim();if(!cod)return;
+  const p=productos.find(x=>x.codigo==cod);
+  if(p){elegirRec(p.id);$('recCantidad').focus();}
+  else{window._recId=null;$('recNombre').value='';$('recNombre').focus();
+   aviso('Código nuevo','Ese código no existe. Escribe el nombre y se guarda con este código.');}
+ });
+},500);
+const _agrRecOrig=agregarRecepcion;
+agregarRecepcion=function(e){
+ _agrRecOrig(e);
+ const cod=$('recCodigo')?$('recCodigo').value.trim():'';
+ if(cod&&recItems.length)recItems[recItems.length-1].codigo=cod;
+ if($('recCodigo'))$('recCodigo').value='';
+};
+const _confRec2=confirmarRecepcion;
+confirmarRecepcion=async function(...a){
+ const copia=recItems.map(i=>({...i}));
+ const r=await _confRec2(...a);
+ for(const i of copia){
+  if(!i.codigo)continue;
+  const p=i.producto_id?productos.find(x=>x.id==i.producto_id)
+   :productos.find(x=>x.nombre.toLowerCase()==i.nombre.toLowerCase());
+  if(p){await sb.from('productos').update({codigo:i.codigo}).eq('id',p.id);p.codigo=i.codigo;}
+ }
+ return r;
+};
+</script>
  </body></html>
