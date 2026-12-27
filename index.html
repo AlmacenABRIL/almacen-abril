@@ -4448,4 +4448,18 @@ dibujarCarrito();
  dibujarCarrito();
 })();
 </script>
+ <script>
+/* ===== PARCHE OFICIAL v6.46: descuento completo ===== */
+descItem=function(i){
+ const m=i.precio>0?(i.precio-(i.costo||0))/i.precio:0;
+ const pct=m>=0.25?0.02:0.01;
+ return ((descProd.has(+i.id)||descProd.has(i.id))&&i.cantidad>=6&&!esExcluido(i))
+  ? i.cantidad*i.precio*pct : 0;
+};
+dibujarCarrito=eval('('+dibujarCarrito.toString()
+ .replace(/descProd\.has\(i\.id\)/g,'(descProd.has(+i.id)||descProd.has(i.id))')
+ .replace("'DESCUENTO 1%'","'DESCUENTO '+(((i.precio-(i.costo||0))/i.precio>=0.25)?2:1)+'%'")
++')');
+dibujarCarrito();
+</script>
  </body></html>
