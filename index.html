@@ -4763,4 +4763,48 @@ setInterval(()=>{
  }
 },500);
 </script>
+ <script>
+/* v8.3: usuario y permisos al registrar trabajador + respaldo sin parpadeo */
+const _st=document.createElement('style');
+_st.textContent='.respOculto{display:none!important}';
+document.head.appendChild(_st);
+setInterval(()=>{
+ const resp=[...document.querySelectorAll('button')].find(e=>e.textContent.includes('RESPALDO'));
+ const tabC=[...document.querySelectorAll('button')].find(e=>e.textContent.trim()=='COMPRAS');
+ if(resp)resp.classList.toggle('respOculto',!tabC);
+ if($('btnUsuarios2'))$('btnUsuarios2').remove();
+ const reg=[...document.querySelectorAll('button')].find(e=>e.textContent.trim()=='Registrar trabajador');
+ if(reg&&!$('regCorreo')){
+  const d=document.createElement('div');
+  d.style.margin='10px 0';
+  d.innerHTML='<input id="regCorreo" type="email" placeholder="Correo del trabajador" style="margin-right:8px">'
+   +'<input id="regClave" placeholder="Clave (mínimo 6)">'
+   +'<div style="font-size:13px;margin-top:8px">Permisos: '
+   +PERMISOS.map(p=>`<label style="display:inline-block;margin:2px 8px 2px 0"><input type="checkbox" class="regPerm" value="${p}" ${['vender','fiados','envases'].includes(p)?'checked':''}> ${p}</label>`).join('')
+   +'</div>';
+  reg.parentNode.parentNode.insertBefore(d,reg.parentNode.nextSibling);
+ }
+},300);
+const _regTrabOrig=window.registrarTrabajador;
+if(typeof _regTrabOrig=='function'){
+ registrarTrabajador=async function(...a){
+  const nombre=(document.querySelector('input[placeholder="Nombre"]')||{}).value||'';
+  const correo=$('regCorreo')?$('regCorreo').value.trim():'';
+  const clave=$('regClave')?$('regClave').value:'';
+  const permisos={};document.querySelectorAll('.regPerm').forEach(c=>permisos[c.value]=c.checked);
+  const r=await _regTrabOrig(...a);
+  if(!correo||!clave)return r;
+  const resp=await fetch(sb.supabaseUrl+'/auth/v1/signup',{method:'POST',
+   headers:{apikey:sb.supabaseKey,'Content-Type':'application/json'},
+   body:JSON.stringify({email:correo,password:clave})});
+  const j=await resp.json();
+  if(!resp.ok||!j.id){aviso('⚠️ Trabajador sí, usuario no',j.msg||j.message||'Revisa correo y clave.');return r;}
+  const {error}=await sb.from('perfiles').insert({id:j.id,nombre:nombre.trim(),
+   rol:'empleado',tienda_id:tienda(),permisos,activo:true});
+  aviso(error?'⚠️ Error perfil':'✓ Usuario creado',
+   error?error.message:correo+' ya puede entrar con su clave y sus permisos.');
+  return r;
+ };
+}
+</script>
  </body></html>
