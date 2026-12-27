@@ -5258,4 +5258,12 @@ setInterval(()=>{
  });
 },300);
 </script>
+ <script>
+/* v9.7: ningun rotulo dice DUENO */
+setInterval(()=>{
+ document.querySelectorAll('label').forEach(e=>{
+  if(/\(Dueño\)$/.test(e.textContent.trim()))e.textContent='Usuario de acceso';
+ });
+},300);
+</script>
  </body></html>
