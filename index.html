@@ -5193,4 +5193,21 @@ setInterval(async()=>{
  });
 },700);
 </script>
+ <script>
+/* v9.4: crear acceso siempre vincula el perfil, exista o no */
+crearAccesoTarjeta2=async function(nombre){
+ const usuario=$('rpUsuario').value.trim().toLowerCase(),clave=$('rpClave').value;
+ if(!usuario||clave.length<6)return aviso('⚠️ Falta usuario o clave','Clave mínimo 6.');
+ const permisos={};document.querySelectorAll('[data-perm]').forEach(b=>permisos[b.dataset.perm]=b.dataset.on=='1');
+ const email=usuario.includes('@')?usuario:usuario+'@almacenabril.com';
+ await fetch(sb.supabaseUrl+'/auth/v1/signup',{method:'POST',
+  headers:{apikey:sb.supabaseKey,'Content-Type':'application/json'},
+  body:JSON.stringify({email,password:clave})}).catch(()=>{});
+ const {data,error}=await sb.rpc('vincular_perfil',{p_email:email,p_nombre:nombre,
+  p_rol:$('rpRol').value,p_tienda:tienda(),p_permisos:permisos});
+ cerrarModal();
+ aviso(data=='OK'?'✓ Acceso listo':'⚠️ No se vinculó',
+  data=='OK'?nombre+' entra con usuario '+usuario:(error?error.message:data));
+};
+</script>
  </body></html>
