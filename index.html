@@ -4994,7 +4994,7 @@ window._pagoDeuda = window._pagoDeuda || {total:'', efectivo:'', qr:''};
 setInterval(()=>{
   const vista = document.getElementById('vista');
   if(!vista) return;
-  const enRecepcion = vista.textContent.includes('Recepcionar mercadería');
+ const enRecepcion = vista.textContent.includes('Recepcionar');
 
   // Botón IR A VENTAS: arriba a la derecha, sin tapar nada
   vista.querySelectorAll('button').forEach(b=>{
