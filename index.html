@@ -5093,4 +5093,84 @@ sb.auth.signInWithPassword=function(o){
  return _signIn2(o);
 };
 </script>
+ <script>
+/* v9.0: roles en el registro y en la tarjeta */
+const ROLES={
+ dueno:{nombre:'👑 Dueño',permisos:Object.fromEntries(PERMISOS.map(p=>[p,true]))},
+ administrador:{nombre:'⭐ Administrador',permisos:Object.fromEntries(PERMISOS.map(p=>[p,true]))},
+ supervisor:{nombre:'🧭 Supervisor',permisos:{vender:1,recepcionar:1,fiados:1,envases:1,transferencias:1,caja:1,productos:1}},
+ empleado:{nombre:'🛒 Empleado',permisos:{vender:1,fiados:1,envases:1}}
+};
+function selectorRol(id,actual){
+ return `<label>Rol en el sistema</label>
+ <select id="${id}" style="width:100%;font-size:19px;padding:14px" onchange="aplicarRol(this.value)">
+ ${Object.entries(ROLES).map(([k,v])=>`<option value="${k}" ${k==actual?'selected':''}>${v.nombre}</option>`).join('')}
+ </select>`;
+}
+function aplicarRol(rol){
+ const p=ROLES[rol].permisos;
+ document.querySelectorAll('[data-perm]').forEach(b=>{
+  b.dataset.on=p[b.dataset.perm]?'1':'0';pintarTarjeta(b);});
+}
+setInterval(()=>{
+ /* Rol en la ventana de registrar trabajador */
+ if($('ntUsuario')&&!$('ntRol')){
+  const d=document.createElement('div');
+  d.innerHTML=selectorRol('ntRol','empleado');
+  $('ntUsuario').parentNode.insertBefore(d,$('ntUsuario').previousElementSibling);
+ }
+ /* Rol al crear acceso desde Rol y permisos */
+ if($('rpUsuario')&&!$('rpRol')){
+  const d=document.createElement('div');
+  d.innerHTML=selectorRol('rpRol','empleado');
+  $('rpUsuario').parentNode.insertBefore(d,$('rpUsuario').previousElementSibling);
+ }
+},500);
+/* Guardar con el rol elegido */
+const _guardarNuevoOrig=guardarNuevoTrabajador;
+guardarNuevoTrabajador=async function(btn){
+ window._rolElegido=$('ntRol')?$('ntRol').value:'empleado';
+ return _guardarNuevoOrig(btn);
+};
+const _crearTarjetaOrig=crearAccesoTarjeta;
+crearAccesoTarjeta=async function(nombre){
+ window._rolElegido=$('rpRol')?$('rpRol').value:'empleado';
+ return _crearTarjetaOrig(nombre);
+};
+const _fromOrig=sb.from.bind(sb);
+sb.from=function(tabla){
+ const q=_fromOrig(tabla);
+ if(tabla=='perfiles'&&window._rolElegido){
+  const ins=q.insert.bind(q);
+  q.insert=function(fila){
+   if(fila&&fila.rol=='empleado')fila.rol=window._rolElegido;
+   return ins(fila);
+  };
+ }
+ return q;
+};
+/* Cambiar rol a quien ya tiene acceso */
+const _tarjeta2=tarjetaTrabajador;
+tarjetaTrabajador=async function(nombre){
+ await _tarjeta2(nombre);
+ const modal=document.querySelector('.modal > div');
+ if(!modal||$('cambiarRol')||!$('rpUsuario')==false)return;
+ const {data}=await sb.from('perfiles').select('*').ilike('nombre',nombre);
+ if(!data||!data[0]||$('cambiarRol'))return;
+ const u=data[0];
+ const d=document.createElement('div');
+ d.innerHTML=`<label>Cambiar rol</label>
+ <select id="cambiarRol" style="width:100%;font-size:19px;padding:14px">
+ ${Object.entries(ROLES).map(([k,v])=>`<option value="${k}" ${k==u.rol?'selected':''}>${v.nombre}</option>`).join('')}
+ </select>
+ <button class="verde" onclick="guardarRol('${u.id}')">✓ GUARDAR ROL Y PERMISOS</button>`;
+ modal.insertBefore(d,modal.lastElementChild);
+};
+async function guardarRol(id){
+ const rol=$('cambiarRol').value;
+ const permisos={};PERMISOS.forEach(p=>permisos[p]=!!ROLES[rol].permisos[p]);
+ await sb.from('perfiles').update({rol,permisos}).eq('id',id);
+ cerrarModal();aviso('✓ Rol guardado','Quedó como '+ROLES[rol].nombre+' con sus permisos.');
+}
+</script>
  </body></html>
