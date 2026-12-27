@@ -4534,4 +4534,24 @@ dibujarCarrito();
  };
 })();
 </script>
+ <script>
+/* ===== PARCHE v6.50: punto 9 reporte ventas ===== */
+(function(){
+ const _vi=vistaInformes;
+ vistaInformes=async function(...args){
+  await _vi(...args);
+  const vista=$('vista');if(!vista)return;
+  const fmt=s=>new Date(s+'T00:00:00').toLocaleDateString('es-BO',
+   {weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  const d=$('infDesde')?.value,h=$('infHasta')?.value;
+  const titulo=document.createElement('div');
+  titulo.style.cssText='text-align:center;font-size:30px;font-weight:900;color:#ffb300;padding:10px 0;text-transform:capitalize';
+  titulo.textContent=d?(d==h?fmt(d):fmt(d)+' — '+fmt(h)):'';
+  vista.prepend(titulo);
+  const card=[...vista.querySelectorAll('.card')]
+   .find(c=>c.textContent.includes('Lo más vendido'));
+  if(card)vista.appendChild(card);
+ };
+})();
+</script>
  </body></html>
