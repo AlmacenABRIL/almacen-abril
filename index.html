@@ -4260,4 +4260,53 @@ document.addEventListener('input',e=>{
  if(e.target.id=='recCantidad'||e.target.id=='recCosto'||e.target.id=='recTotalPagado')calcRec4();
 });
 </script>
+ <script>
+/* ===== PARCHE v6.33: ventas buscar/foco/mixto ===== */
+dibujarProductos=function(){
+ const q=($('buscar')?.value||'').trim().toLowerCase();
+ const cont=$('productos');if(!cont)return;
+ if(!q&&catSel=='TODAS'){cont.innerHTML='<div style="opacity:.6;padding:12px">Escribe para buscar un producto…</div>';return;}
+ cont.style.cssText='display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px';
+ const lista=productos.filter(p=>(catSel=='TODAS'||p.categoria==catSel)&&(!q||p.nombre.toLowerCase().includes(q)||(p.codigo_barras||'').includes(q)));
+ cont.innerHTML=lista.length?lista.map(p=>`
+ <div class="prod" style="padding:20px;cursor:pointer" onclick="agregar(${p.id})">
+  <div style="font-size:22px;font-weight:bold;line-height:1.25">${p.nombre}</div>
+  <div style="font-size:20px;margin:8px 0">${bs(p.precio_venta)}</div>
+  <div style="font-size:15px;opacity:.8">Stock ${stock[p.id]??0} · ${p.categoria||''}</div>
+  ${esCigarro(p)?`<button class="gris" style="font-size:16px;padding:10px;margin-top:10px" onclick="event.stopPropagation();agregarSuelto(${p.id})">🚬 Suelto</button> <button class="gris" style="font-size:16px;padding:10px;margin-top:10px" onclick="event.stopPropagation();abrirCajetilla(${p.id})">📦 Cajetilla</button>`:''}
+ </div>`).join(''):'<div style="padding:12px">Sin resultados para "'+q+'"</div>';
+};
+function focoBuscar33(){setTimeout(()=>{const b=$('buscar');if(b){b.value='';dibujarProductos();b.focus();}},60);}
+const _agregar33=agregar;
+agregar=function(id){_agregar33(id);focoBuscar33();};
+const _agregarSuelto33=agregarSuelto;
+agregarSuelto=function(id){_agregarSuelto33(id);focoBuscar33();};
+const _ir33=ir;
+ir=function(v){_ir33(v);if(v=='vender')focoBuscar33();};
+const _cerrarModal33=cerrarModal;
+cerrarModal=function(){_cerrarModal33();if($('buscar'))focoBuscar33();};
+/* pago mixto */
+setInterval(()=>{
+ const pagos=$('pagos');if(!pagos||$('btnMixto'))return;
+ const btn=document.createElement('button');
+ btn.id='btnMixto';btn.textContent='💵📱 Mixto';btn.className='azul';
+ btn.onclick=()=>{
+  let panel=$('panelMixto');
+  if(panel){panel.remove();return;}
+  panel=document.createElement('div');panel.id='panelMixto';
+  panel.style.cssText='background:#1b2a1b;border:1px solid #2e7d32;border-radius:10px;padding:12px;margin:10px 0';
+  panel.innerHTML='<b>Pago mixto</b> Total: '+bs(totalFinal())+'<br><label>Efectivo Bs</label><input id="mixEfectivo" type="number" step="any" placeholder="Ej: 20"><label>QR Bs</label><input id="mixQr" type="number" step="any"><button class="verde" id="mixCobrar">Cobrar mixto</button>';
+  pagos.after(panel);
+  $('mixEfectivo').focus();
+  $('mixEfectivo').oninput=()=>{$('mixQr').value=Math.max(0,totalFinal()-(+$('mixEfectivo').value||0)).toFixed(2);};
+  $('mixCobrar').onclick=()=>{
+   const ef=+$('mixEfectivo').value||0,qr=+$('mixQr').value||0;
+   if(Math.abs(ef+qr-totalFinal())>0.01)return aviso('⚠️ No cuadra','Efectivo + QR debe sumar '+bs(totalFinal()));
+   panel.remove();
+   confirmarVenta('mixto efectivo '+ef.toFixed(2)+' + qr '+qr.toFixed(2));
+  };
+ };
+ pagos.appendChild(btn);
+},600);
+</script>
  </body></html>
