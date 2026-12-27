@@ -5292,4 +5292,30 @@ setInterval(()=>{
   });
 }, 300);
 </script>
+ <script>
+/* ===== PARCHE v8.5: fuera cajita huérfana y anti-temblor ===== */
+setInterval(()=>{
+  const vista = document.getElementById('vista');
+  if(!vista || !vista.textContent.includes('Recepcionar')) return;
+
+  // Apagar observadores viejos siempre
+  if(vista._obs73){ vista._obs73.disconnect(); vista._obs73 = null; }
+  if(vista._obs74){ vista._obs74.disconnect(); vista._obs74 = null; }
+
+  // Quitar guía y foquito sin que vuelvan
+  ['guia71','guia72','calc73','pasos71'].forEach(id=>{
+    const e = document.getElementById(id); if(e) e.remove();
+  });
+
+  // Esconder la cajita sin etiqueta de cada producto de la lista
+  // En cada tarjeta los campos son: cantidad, [otra tienda], costo, precio
+  vista.querySelectorAll('.card').forEach(card=>{
+    const inputs = [...card.querySelectorAll('input')];
+    if(inputs.length >= 4 && card.textContent.includes('Costo por unidad')){
+      inputs[1].value = 0;
+      inputs[1].style.setProperty('display','none','important');
+    }
+  });
+}, 500);
+</script>
  </body></html>
