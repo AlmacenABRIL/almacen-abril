@@ -4987,4 +4987,163 @@ vistaRecepcionar = function(){
   }, 90);
 };
 </script>
+ <script>
+/* ===== PARCHE v8.0: recepción limpia, todo de una ===== */
+window._pagoDeuda = window._pagoDeuda || {total:'', efectivo:'', qr:''};
+
+setInterval(()=>{
+  const vista = document.getElementById('vista');
+  if(!vista) return;
+  const enRecepcion = vista.textContent.includes('Recepcionar mercadería');
+
+  // Botón IR A VENTAS: arriba a la derecha, sin tapar nada
+  vista.querySelectorAll('button').forEach(b=>{
+    if(b.textContent.includes('IR A VENTAS')){
+      if(enRecepcion){
+        b.style.setProperty('position','fixed','important');
+        b.style.setProperty('top','64px','important');
+        b.style.setProperty('right','16px','important');
+        b.style.setProperty('z-index','999','important');
+        b.style.setProperty('margin','0','important');
+      } else {
+        b.style.setProperty('position','static','important');
+      }
+    }
+  });
+  if(!enRecepcion) return;
+
+  // Fondo negro y letras que se lean
+  vista.style.setProperty('background','#0d0d0d','important');
+  vista.style.setProperty('color','#ffffff','important');
+  document.body.style.background = '#0d0d0d';
+  vista.querySelectorAll('.card').forEach(c=>{
+    c.style.setProperty('background','#161616','important');
+    c.style.setProperty('color','#ffffff','important');
+  });
+  vista.querySelectorAll('input,select').forEach(i=>{
+    if(i.style.display === 'none') return;
+    i.style.setProperty('background','#1e2536','important');
+    i.style.setProperty('color','#ffffff','important');
+  });
+  vista.querySelectorAll('label').forEach(l=>{
+    if(l.style.display !== 'none')
+      l.style.setProperty('color','#9ec1ff','important');
+  });
+
+  // Fuera foquito, guía pegada y cajita amarilla
+  ['calc73','guia71','guia72','pago74'].forEach(id=>{
+    const e = document.getElementById(id); if(e) e.remove();
+  });
+
+  // BORRAR "otra tienda" del texto y su cajita
+  const walker = document.createTreeWalker(vista, NodeFilter.SHOW_TEXT);
+  const borrar = [];
+  while(walker.nextNode()){
+    const t = walker.currentNode.textContent.toLowerCase();
+    if(t.includes('otra tienda') && !t.includes('transferencia'))
+      borrar.push(walker.currentNode);
+  }
+  borrar.forEach(nodo=>{
+    const padre = nodo.parentElement;
+    nodo.remove();
+    if(padre) padre.querySelectorAll('input').forEach(i=>{
+      i.value = 0; i.style.setProperty('display','none','important');
+    });
+  });
+  vista.querySelectorAll('input').forEach(i=>{
+    if(i.id && i.id.toLowerCase().includes('otra')){
+      i.value = 0; i.style.setProperty('display','none','important');
+    }
+  });
+
+  // Resultados del buscador legibles
+  vista.querySelectorAll('button').forEach(b=>{
+    if(b.textContent.trim() === 'Elegir' && b.parentElement){
+      b.parentElement.style.setProperty('background','#1a1a1a','important');
+      b.parentElement.style.setProperty('color','#ffffff','important');
+    }
+  });
+
+  // Botón PAGO + DEUDA junto a los de ¿Cómo se paga?
+  const btnDebiendo = [...vista.querySelectorAll('button')]
+    .find(b=>b.textContent.trim() === 'DEBIENDO');
+  if(btnDebiendo && !document.getElementById('btnPagoDeuda80')){
+    const btn = document.createElement('button');
+    btn.id = 'btnPagoDeuda80';
+    btn.textContent = 'PAGO + DEUDA';
+    btn.style.cssText = 'background:#7a4d00;color:#fff;border:2px solid #f0c94a;' +
+      'padding:10px 14px;border-radius:10px;font-weight:bold;cursor:pointer;margin-left:6px';
+    btnDebiendo.after(btn);
+
+    const panel = document.createElement('div');
+    panel.id = 'panelPagoDeuda80';
+    panel.style.cssText = 'display:none;background:#1c1a10;border:2px solid #f0c94a;' +
+      'border-radius:14px;padding:16px;margin-top:12px;color:#fff';
+    panel.innerHTML =
+      '<b>💵 Pago + deuda</b><br><br>' +
+      '<label>Total de la cuenta Bs</label><input id="pdTotal" type="number" step="any" placeholder="Ej: 800">' +
+      '<label>Pagado en efectivo Bs</label><input id="pdEfectivo" type="number" step="any" placeholder="Ej: 300">' +
+      '<label>Pagado por QR Bs</label><input id="pdQr" type="number" step="any" placeholder="Ej: 200">' +
+      '<div id="pdDeuda" style="font-size:18px;margin-top:12px"></div>';
+    btnDebiendo.parentElement.after(panel);
+    panel.querySelectorAll('label').forEach(l=>
+      l.style.cssText = 'display:block;margin:10px 0 4px;color:#f0c94a;font-weight:bold');
+    panel.querySelectorAll('input').forEach(i=>
+      i.style.cssText = 'display:block;width:100%;box-sizing:border-box;padding:12px;' +
+        'border-radius:10px;border:2px solid #6b5a1e;background:#26220f;color:#fff;font-size:16px');
+
+    const pintar = ()=>{
+      const t = parseFloat(document.getElementById('pdTotal').value)||0;
+      const e = parseFloat(document.getElementById('pdEfectivo').value)||0;
+      const q = parseFloat(document.getElementById('pdQr').value)||0;
+      window._pagoDeuda = {total:t, efectivo:e, qr:q, deuda:Math.max(t-e-q,0)};
+      document.getElementById('pdDeuda').innerHTML =
+        t===0 ? '' :
+        (t-e-q) > 0 ? '🔴 Quedas debiendo: <b>Bs ' + (t-e-q).toFixed(2) + '</b>' :
+        (t-e-q) < 0 ? '⚠️ Pagaste Bs ' + Math.abs(t-e-q).toFixed(2) + ' de más' :
+                      '✅ Cuenta pagada completa';
+    };
+    panel.querySelectorAll('input').forEach(i=>i.addEventListener('input', pintar));
+    btn.onclick = ()=>{
+      const abrir = panel.style.display === 'none';
+      panel.style.display = abrir ? 'block' : 'none';
+      if(abrir){
+        const m = vista.textContent.match(/Total\s*Bs\s*([\d.,]+)/);
+        const campoTotal = document.getElementById('pdTotal');
+        if(m && !campoTotal.value) campoTotal.value = m[1].replace(',','.');
+        pintar();
+      }
+    };
+  }
+}, 300);
+
+/* Flechas en el buscador: saltar entre botones Elegir */
+if(!window._flechas80){
+  window._flechas80 = true;
+  window._idx80 = -1;
+  document.addEventListener('keydown', e=>{
+    if(!['ArrowDown','ArrowUp','Enter'].includes(e.key)) return;
+    const vista = document.getElementById('vista'); if(!vista) return;
+    const buscador = [...vista.querySelectorAll('input')]
+      .find(i=>i.placeholder && i.placeholder.toLowerCase().includes('buscar'));
+    if(!buscador || document.activeElement !== buscador) return;
+    const elegir = [...vista.querySelectorAll('button')]
+      .filter(b=>b.textContent.trim() === 'Elegir' && b.offsetParent !== null);
+    if(!elegir.length) return;
+    e.preventDefault(); e.stopPropagation();
+    if(e.key === 'Enter' && window._idx80 >= 0 && elegir[window._idx80]){
+      elegir[window._idx80].click(); window._idx80 = -1; return;
+    }
+    elegir.forEach(b=>{ if(b.parentElement) b.parentElement.style.outline = ''; });
+    window._idx80 = e.key === 'ArrowDown'
+      ? Math.min(window._idx80 + 1, elegir.length - 1)
+      : Math.max(window._idx80 - 1, 0);
+    const fila = elegir[window._idx80].parentElement;
+    if(fila){
+      fila.style.outline = '3px solid #4da3ff';
+      fila.scrollIntoView({block:'nearest'});
+    }
+  }, true);
+}
+</script>
  </body></html>
