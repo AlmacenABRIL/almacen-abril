@@ -5173,4 +5173,24 @@ async function guardarRol(id){
  cerrarModal();aviso('✓ Rol guardado','Quedó como '+ROLES[rol].nombre+' con sus permisos.');
 }
 </script>
+ <script>
+/* v9.2: arriba sale el nombre de quien entro */
+let _miPerfil=null;
+setInterval(async()=>{
+ if(!_miPerfil){
+  const {data:{user}}=await sb.auth.getUser();
+  if(!user)return;
+  const {data}=await sb.from('perfiles').select('*').eq('id',user.id).single();
+  _miPerfil=data;
+  if(_miPerfil&&typeof perfil!=='undefined')perfil=_miPerfil;
+ }
+ if(!_miPerfil||!_miPerfil.nombre)return;
+ const etiqueta={dueno:'Dueño',administrador:'Administrador',
+  supervisor:'Supervisor',empleado:'Empleado',vendedor:'Vendedor'}[_miPerfil.rol]||_miPerfil.rol;
+ document.querySelectorAll('*').forEach(e=>{
+  if(e.children.length==0&&/^Usuario \(/.test(e.textContent.trim()))
+   e.textContent=_miPerfil.nombre.toUpperCase()+' ('+etiqueta+')';
+ });
+},700);
+</script>
  </body></html>
