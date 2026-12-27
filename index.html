@@ -4409,4 +4409,31 @@ setInterval(()=>{
  if(box&&!box.classList.contains('mixtoGrid'))box.classList.add('mixtoGrid');
 },500);
 </script>
+ <script>
+/* ===== PARCHE v6.41: carrito completo al reves ===== */
+editarPrecioItem=function(id){
+ const it=carrito.find(x=>x.id==id);if(!it)return;
+ const p=prompt('Precio individual para '+it.nombre,it.precio);
+ if(p===null)return;
+ const n=parseFloat(String(p).replace(',','.'));
+ if(!isNaN(n)&&n>=0){it.precio=n;dibujarCarrito();}
+};
+dibujarCarrito=function(){if(!$('carrito'))return;
+$('carrito').innerHTML=carrito.length?[...carrito].reverse().map(i=>
+`<div class="item"><span>${esc(i.nombre)}<br><span onclick="editarPrecioItem('${i.id}')" style="cursor:pointer;text-decoration:underline dotted">${bs(i.precio)} ✎</span></span>
+<span><button class="gris" onclick="cambiar('${i.id}',-1)">−</button>
+<input class="cant" type="number" min="0" step="any" value="${i.cantidad}" onchange="ponerCant('${i.id}',this.value)">
+<button class="gris" onclick="cambiar('${i.id}',1)">+</button></span>
+<button style="background:#c0392b;color:#fff" onclick="ponerCant('${i.id}',0)">✕</button>
+<b>${bs(i.cantidad*i.precio-descItem(i))}</b>
+${i.suelto&&i.cantidad>=6&&!esExcluido(i)?`<button class="descBtn ${descProd.has(i.id)?'activo':''}" onclick="descProd.has(${i.id})?descProd.delete(${i.id}):descProd.add(${i.id});dibujarCarrito()">${descProd.has(i.id)?'✓ DESCUENTO APLICADO':'DESCUENTO 1%'}</button>`:''}
+</div>`).join(''):'Sin productos';
+const hayProd=carrito.some(i=>descItem(i)>0);
+if($('descuentos'))$('descuentos').innerHTML=(baseVenta()>=300&&!hayProd)
+?`<button class="descBtn ${descVenta?'activo':''}" onclick="descVenta=!descVenta;dibujarCarrito()">${descVenta?'✓ DESCUENTO VENTA APLICADO':'DESCUENTO VENTA 1%'} (${bs(baseVenta()*0.01)})</button>`:'';
+$('total').textContent=bs(totalFinal());
+if($('pagos'))$('pagos').style.display=carrito.length?'grid':'none';
+};
+dibujarCarrito();
+</script>
  </body></html>
