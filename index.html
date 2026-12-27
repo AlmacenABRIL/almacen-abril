@@ -5006,4 +5006,75 @@ async function crearAccesoEditado(nombre){
  cerrarModal();aviso('✓ Acceso listo',nombre+' entra con usuario '+usuario+' y su clave nueva.');
 }
 </script>
+ <script>
+/* v8.7: dueno no marca, botones para todos, entrada del trabajador */
+const MAPA_MENU={ventas:'vender',recepcion:'recepcionar',recepción:'recepcionar',
+ fiados:'fiados',envases:'envases',transferencias:'transferencias',caja:'caja',
+ informes:'informes',productos:'productos'};
+setInterval(()=>{
+ const rol=(typeof perfil!=='undefined'&&perfil)?perfil.rol:'';
+ const esDueno=!rol||rol=='dueno'||rol=='dueño'||rol=='admin';
+ /* 1. Fuera Marcar ingreso/salida y Registrar este celular del panel dueno */
+ if(esDueno){
+  const marca=[...document.querySelectorAll('*')].find(e=>e.children.length==0&&e.textContent.trim()=='Marcar ingreso / salida');
+  if(marca)marca.parentNode.style.display='none';
+  document.querySelectorAll('button').forEach(b=>{
+   if(b.textContent.trim()=='Registrar este celular')b.style.display='none';
+  });
+ }
+ /* 2. Botones en todos los trabajadores, tambien esporadicos */
+ document.querySelectorAll('div').forEach(d=>{
+  if(d.dataset.trabOk||d.querySelector('div'))return;
+  if(!/· (mensual|por hora|esporadico|esporádico)/.test(d.textContent))return;
+  const nombre=d.textContent.split(' T')[0].trim();
+  if(!nombre||nombre.length>40)return;
+  d.dataset.trabOk=1;
+  const b=document.createElement('span');
+  b.innerHTML=` <button class="gris" style="width:auto" onclick="tarjetaTrabajador('${nombre.replace(/'/g,"\\'")}')">👤 Rol y permisos</button>
+  <button class="gris" style="width:auto" onclick="editarTrabajador('${nombre.replace(/'/g,"\\'")}')">✏️ Editar</button>
+  <button class="rojo" style="width:auto" onclick="eliminarTrabajador('${nombre.replace(/'/g,"\\'")}')">🗑 Eliminar</button>`;
+  d.appendChild(b);
+ });
+ /* 3. Empleado: solo ve lo que tiene permiso */
+ if(!esDueno&&perfil){
+  document.querySelectorAll('button').forEach(b=>{
+   const t=b.textContent.trim().toLowerCase();
+   if(t=='empleados')b.style.display='none';
+   const p=MAPA_MENU[t];
+   if(p&&!(perfil.permisos&&perfil.permisos[p]))b.style.display='none';
+  });
+  if(!sessionStorage.getItem('entradaTrabajador')&&!$('pantallaTrabajador')){
+   const d=document.createElement('div');
+   d.id='pantallaTrabajador';
+   d.style.cssText='position:fixed;inset:0;background:#11151d;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center';
+   const celularOk=localStorage.getItem('celular_'+perfil.id);
+   d.innerHTML=`<h1 style="font-size:34px">Hola, ${esc(perfil.nombre||'')}</h1>
+   <p>Tienda ${perfil.tienda_id||''}</p>
+   ${celularOk?'':'<button id="btnRegCelular" style="font-size:20px;padding:18px 28px">📱 Registrar este celular</button>'}
+   <button id="btnIngresoTrab" class="verde" style="font-size:24px;padding:22px 34px">🟢 Marcar INGRESO</button>
+   <button id="btnSalidaTrab" style="font-size:24px;padding:22px 34px">🔵 Marcar SALIDA</button>
+   <button id="btnEntrarSistema" class="gris" style="font-size:18px;padding:14px 24px">Entrar al sistema →</button>`;
+   document.body.appendChild(d);
+   const reg=$('btnRegCelular');
+   if(reg)reg.onclick=()=>{localStorage.setItem('celular_'+perfil.id,Date.now());reg.remove();
+    aviso('📱 Celular registrado','Este celular quedó como el tuyo para marcar asistencia.');};
+   const marcar=async(tipo)=>{
+    if(!localStorage.getItem('celular_'+perfil.id))
+     return aviso('📱 Primero registra tu celular','Toca Registrar este celular.');
+    for(const t of ['asistencias','asistencia']){
+     const r=await sb.from(t).insert({nombre:perfil.nombre,perfil_id:perfil.id,
+      tienda_id:perfil.tienda_id,tipo,fecha:new Date().toISOString()});
+     if(!r.error)break;
+    }
+    aviso(tipo=='ingreso'?'🟢 Ingreso marcado':'🔵 Salida marcada',
+     new Date().toLocaleTimeString('es-BO'));
+   };
+   $('btnIngresoTrab').onclick=()=>marcar('ingreso');
+   $('btnSalidaTrab').onclick=()=>marcar('salida');
+   $('btnEntrarSistema').onclick=()=>{
+    sessionStorage.setItem('entradaTrabajador','1');d.remove();};
+  }
+ }
+},600);
+</script>
  </body></html>
