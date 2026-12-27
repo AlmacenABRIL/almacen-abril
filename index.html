@@ -4800,4 +4800,77 @@ vistaRecepcionar = function(){
   }, 90);
 };
 </script>
+ <script>
+/* ===== PARCHE v7.3: recepción amigable, en columna y con color ===== */
+const _vistaRecepcionar73 = vistaRecepcionar;
+vistaRecepcionar = function(){
+  _vistaRecepcionar73();
+  setTimeout(()=>{
+    const vista = document.getElementById('vista'); if(!vista) return;
+
+    const arreglar = ()=>{
+      // 1) Fuera "otra tienda" de TODOS lados, también de la lista derecha
+      vista.querySelectorAll('label,span,div').forEach(e=>{
+        if(e.children.length===0 && e.textContent.toLowerCase().includes('otra tienda')
+           && !e.textContent.includes('Transferencia')){
+          e.style.display = 'none';
+          const sig = e.nextElementSibling;
+          if(sig && sig.tagName==='INPUT'){ sig.value = 0; sig.style.display = 'none'; }
+          if(e.parentElement) e.parentElement.querySelectorAll('input').forEach(i=>{
+            if(i.id && i.id.toLowerCase().includes('otra')){ i.value = 0; i.style.display = 'none'; }
+          });
+        }
+      });
+
+      // 2) Izquierda en columna: un campo debajo del otro, con color
+      const cab = [...vista.querySelectorAll('*')].find(e=>
+        e.children.length===0 && e.textContent.includes('Buscar y agregar'));
+      if(!cab) return;
+      const caja = cab.parentElement;
+      caja.style.cssText += ';background:linear-gradient(160deg,#16213a,#101623);' +
+        'border:1px solid #2b3f6b;border-radius:18px;padding:20px';
+      caja.querySelectorAll('label').forEach(l=>{
+        l.style.cssText += ';display:block;margin:16px 0 6px;color:#9ec1ff;font-weight:bold';
+      });
+      caja.querySelectorAll('input,select').forEach(i=>{
+        i.style.cssText += ';display:block;width:100%;box-sizing:border-box;padding:13px;' +
+          'border-radius:12px;border:2px solid #33415e;background:#1c2538;color:#fff;font-size:16px';
+      });
+
+      // 3) Recuadro bonito de cálculo en vivo
+      let calc = document.getElementById('calc73');
+      if(!calc){
+        calc = document.createElement('div');
+        calc.id = 'calc73';
+        calc.style.cssText = 'background:linear-gradient(135deg,#0f5132,#146c43);' +
+          'border-radius:16px;padding:16px;margin:18px 0;color:#d1f7e0;font-size:16px;line-height:1.7';
+        const btn = [...caja.querySelectorAll('button')].find(b=>b.textContent.includes('Agregar'));
+        if(btn) btn.before(calc); else caja.appendChild(calc);
+        if(btn) btn.style.cssText += ';width:100%;padding:16px;font-size:17px;border-radius:14px';
+      }
+      const campos = [...caja.querySelectorAll('input')];
+      // orden: buscar, nombre, cantidad, total pagado, costo unidad, precio venta
+      const cant = campos[2], total = campos[3];
+      const pintar = ()=>{
+        const c = parseFloat(cant && cant.value) || 0;
+        const t = parseFloat(total && total.value) || 0;
+        calc.innerHTML = (c>0 && t>0)
+          ? '💰 Costo por unidad: <b>Bs ' + (t/c).toFixed(2) + '</b><br>' +
+            '🏷️ Precio sugerido: <b>Bs ' + (t/c*1.18).toFixed(2) + ' a Bs ' + (t/c*1.20).toFixed(2) + '</b>'
+          : '💡 Pon la <b>cantidad</b> y <b>cuánto pagaste</b> y aquí te calculo el costo y el precio sugerido.';
+      };
+      campos.forEach(i=>{ if(!i._73){ i.addEventListener('input', pintar); i._73 = true; } });
+      pintar();
+    };
+
+    arreglar();
+    if(vista._obs73) vista._obs73.disconnect();
+    let espera;
+    vista._obs73 = new MutationObserver(()=>{
+      clearTimeout(espera); espera = setTimeout(arreglar, 90);
+    });
+    vista._obs73.observe(vista, {childList:true, subtree:true});
+  }, 90);
+};
+</script>
  </body></html>
