@@ -4517,4 +4517,21 @@ dibujarCarrito();
  };
 })();
 </script>
+ <script>
+/* ===== PARCHE v6.49: apertura automatica al entrar ===== */
+(function(){
+ const _cargar=cargar;
+ let revisado=false;
+ cargar=async function(){
+  await _cargar();
+  if(revisado||!perfil)return;
+  revisado=true;
+  const ini=new Date();ini.setHours(0,0,0,0);
+  const {data}=await sb.from('caja_mov').select('id')
+   .eq('tienda_id',tienda()).eq('tipo','apertura')
+   .gte('created_at',ini.toISOString()).limit(1);
+  if(!data||!data.length)movCaja('apertura');
+ };
+})();
+</script>
  </body></html>
