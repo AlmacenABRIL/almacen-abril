@@ -4326,4 +4326,16 @@ dibujarProductos=function(){
  </div>`).join(''):'<div style="padding:12px">Sin resultados para "'+q+'"</div>';
 };
 </script>
+ <script>
+/* ===== PARCHE v6.35: foco insistente al elegir ===== */
+focoBuscar33=function(){
+ [50,200,500,900].forEach(ms=>setTimeout(()=>{
+  const b=$('buscar');if(!b)return;
+  if(document.activeElement!==b){b.value='';dibujarProductos();b.focus();}
+ },ms));
+};
+document.addEventListener('click',e=>{
+ if(e.target.closest('.prod'))focoBuscar33();
+},true);
+</script>
  </body></html>
