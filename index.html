@@ -5146,4 +5146,18 @@ if(!window._flechas80){
   }, true);
 }
 </script>
+ <script>
+/* ===== PARCHE v8.2: apagar parches viejos que se pelean ===== */
+setInterval(()=>{
+  const vista = document.getElementById('vista');
+  if(!vista) return;
+  if(vista._obs73){ vista._obs73.disconnect(); vista._obs73 = null; }
+  if(vista._obs74){ vista._obs74.disconnect(); vista._obs74 = null; }
+  // Fuera el foquito, se llame como se llame
+  vista.querySelectorAll('div').forEach(d=>{
+    if(d.children.length <= 3 && d.textContent.includes('Pon la cantidad y cuánto pagaste'))
+      d.remove();
+  });
+}, 300);
+</script>
  </body></html>
