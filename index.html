@@ -4634,4 +4634,10 @@ window.vistaCompras=async function(dias=30,desdeTxt='',hastaTxt=''){
  }finally{carga.remove();}
 };
 </script>
+ <script>
+/* ===== PARCHE v6.53: compras sin tabsInf ===== */
+window.vistaCompras=eval('('+window.vistaCompras.toString()
+ .replace("tabsInf('compras')","(typeof tabsInf=='function'?tabsInf('compras'):'')")
++')');
+</script>
  </body></html>
