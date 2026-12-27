@@ -4741,4 +4741,63 @@ editarProducto = async function(id){
   });
 };
 </script>
+ <script>
+/* ===== PARCHE v7.1: recepción más bonita y clara ===== */
+const _vistaRecepcionar71 = vistaRecepcionar;
+vistaRecepcionar = function(){
+  _vistaRecepcionar71();
+  setTimeout(()=>{
+    const vista = document.getElementById('vista'); if(!vista) return;
+
+    // Pasos claros arriba
+    const titulo = [...vista.querySelectorAll('h2,h3')].find(h=>h.textContent.includes('Recepcionar'));
+    if(titulo && !document.getElementById('pasos71')){
+      const pasos = document.createElement('div');
+      pasos.id = 'pasos71';
+      pasos.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;margin:10px 0';
+      pasos.innerHTML =
+        '<span style="background:#1d2b1d;padding:8px 12px;border-radius:20px">1️⃣ Busca el producto</span>' +
+        '<span style="background:#1d2b1d;padding:8px 12px;border-radius:20px">2️⃣ Pon la cantidad</span>' +
+        '<span style="background:#1d2b1d;padding:8px 12px;border-radius:20px">3️⃣ Aprieta Agregar</span>' +
+        '<span style="background:#2b2413;padding:8px 12px;border-radius:20px">4️⃣ Al final, Confirmar recepción</span>';
+      titulo.after(pasos);
+    }
+
+    // El botón rosado ya no tapa "Proveedor"
+    vista.querySelectorAll('button').forEach(b=>{
+      if(b.textContent.includes('IR A VENTAS')){
+        b.style.cssText += ';display:block;margin:8px 0 8px auto';
+      }
+    });
+
+    // Derecha vacía: mensaje guía en vez de hueco negro
+    const ponerGuia = ()=>{
+      const cab = [...vista.querySelectorAll('*')].find(e=>
+        e.children.length===0 && e.textContent.includes('Lo que vas registrando'));
+      if(!cab) return;
+      const caja = cab.parentElement;
+      const hayItems = caja.querySelector('table,li,.item') ||
+        /Bs\s*[\d.,]+\s*$/.test(caja.textContent.trim());
+      let guia = document.getElementById('guia71');
+      if(!hayItems && !guia){
+        guia = document.createElement('div');
+        guia.id = 'guia71';
+        guia.style.cssText = 'border:2px dashed #444;border-radius:14px;padding:34px 18px;text-align:center;color:#999;margin-top:14px';
+        guia.innerHTML = '<div style="font-size:42px">🧾</div>' +
+          '<b style="color:#ccc">Todavía no agregaste nada</b><br><br>' +
+          'Busca el producto a la izquierda,<br>pon la cantidad y aprieta<br><b style="color:#7db3ff">+ Agregar a la recepción</b><br><br>' +
+          'Aquí va a ir saliendo tu lista con el total.';
+        caja.appendChild(guia);
+      }
+      if(hayItems && guia) guia.remove();
+    };
+    ponerGuia();
+    if(typeof dibujarRec === 'function' && !dibujarRec._71){
+      const _dibujarRec = dibujarRec;
+      dibujarRec = function(){ _dibujarRec(); setTimeout(ponerGuia, 30); };
+      dibujarRec._71 = true;
+    }
+  }, 90);
+};
+</script>
  </body></html>
