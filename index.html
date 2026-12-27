@@ -602,8 +602,11 @@ function flechasRec(e){
   const btns=[...document.querySelectorAll('#recResultados button')];
   if(!btns.length)return;
   const i=btns.indexOf(document.activeElement);
-  if(e.key==='ArrowDown'){e.preventDefault();(btns[i+1]||btns[0]).focus();}
-  if(e.key==='ArrowUp'){e.preventDefault();(btns[i-1]||btns[btns.length-1]).focus();}
+  if(e.key==='Enter'&&i>=0){e.preventDefault();btns[i].click();return;}
+  let n=null;
+  if(e.key==='ArrowDown')n=btns[i+1]||btns[0];
+  if(e.key==='ArrowUp')n=btns[i-1]||btns[btns.length-1];
+  if(n){e.preventDefault();btns.forEach(b=>b.style.outline='');n.style.outline='4px solid #fff';n.focus();}
 }
 function vistaRecepcionar(){
   const L='display:block;margin:16px 0 6px', I='display:block;width:100%;box-sizing:border-box;padding:13px';
@@ -1408,8 +1411,8 @@ div.innerHTML=`<h3>📷 Factura con foto (IA)</h3>
  <h3>Descuento del proveedor (del total)</h3>
  <label>Cuánto cobraron en la factura Bs</label><input id="recCobrado" type="number" step="any">
  <p><small>El sistema compara con cuánto debería ser. La diferencia queda como descuento a favor, sin tocar precios de compra.</small></p>`;
- $('vista').prepend(div);
- const btn=document.createElement('button');btn.className='azul';btn.textContent='📷 Factura con foto (IA)';btn.style.cssText='display:block;width:100%;padding:14px;margin-bottom:14px';btn.onclick=()=>{div.style.display=div.style.display==='none'?'block':'none';};$('vista').prepend(btn);};
+ $('vista').before(div);
+ const btn=document.createElement('button');btn.className='azul';btn.textContent='📷 Factura con foto (IA)';btn.style.cssText='display:block;width:100%;padding:14px;margin-bottom:14px';btn.onclick=()=>{div.style.display=div.style.display==='none'?'block':'none';};$('vista').before(btn);
 function aplicarDocena(){const t=+$('docTotal').value,c=+$('docCant').value;
  if(!t||!c)return aviso('⚠️ Faltan datos','Pon total pagado y unidades que te dejan.');
  $('recCantidad').value=c;$('recCosto').value=(t/c).toFixed(2);
@@ -1657,8 +1660,7 @@ dibujarRec=function(){
  $('recLista').innerHTML=recItems.map((i,n)=>`<div class="card">
  <b>${esc(i.nombre)}</b> <span style="float:right"><b>${bs(i.cantidad*i.costo)}</b></span><br>
  <label>Cantidad</label><input type="number" step="any" value="${i.cantidad}" onchange="editarRec(${n},'cantidad',this.value)">
- <label>Van a la otra tienda</label><input type="number" step="any" value="${i.otra||0}" onchange="editarRec(${n},'otra',this.value)">
- <label>Costo por unidad Bs</label><input type="number" step="any" value="${i.costo}" onchange="editarRec(${n},'costo',this.value)">
+  <label>Costo por unidad Bs</label><input type="number" step="any" value="${i.costo}" onchange="editarRec(${n},'costo',this.value)">
  <label>Precio de venta Bs</label><input type="number" step="any" value="${i.precio_venta}" onchange="editarRec(${n},'precio_venta',this.value)">
  <button class="rojo" onclick="recItems.splice(${n},1);dibujarRec()">Quitar</button></div>`).join('')
  +(recItems.length?`<div class="total">Total a pagar: ${bs(total)}</div>
@@ -4225,7 +4227,7 @@ document.addEventListener('submit',()=>{
 </script>
  <script>
 /* ===== PARCHE v6.32: existente = total automatico, sin campo precio venta ===== */
-window._recModificando=false;
+window._recModificando=true;
 function recUI32(){
  const precio=$('recPrecio');if(!precio)return;
  const labPrecio=precio.previousElementSibling;
