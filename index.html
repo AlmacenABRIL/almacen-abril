@@ -4717,4 +4717,23 @@ async function crearUsuario(btn){
  abrirUsuarios();
 }
 </script>
+ <script>
+/* v8.1: boton Usuarios dentro de Empleados, no flotante */
+const _oculto=document.createElement('span');
+_oculto.id='btnUsuarios';_oculto.style.display='none';
+document.body.appendChild(_oculto);
+const _flotante=document.querySelector('button#btnUsuarios');
+if(_flotante)_flotante.remove();
+setInterval(()=>{
+ const tit=[...document.querySelectorAll('h1,h2,h3')].find(e=>e.textContent.trim().startsWith('Empleados'));
+ const ya=$('btnUsuarios2');
+ if(tit&&!ya){
+  const b=document.createElement('button');
+  b.id='btnUsuarios2';b.textContent='👥 Usuarios y permisos';
+  b.onclick=abrirUsuarios;
+  tit.parentNode.insertBefore(b,tit.nextSibling);
+ }
+ if(!tit&&ya)ya.remove();
+},500);
+</script>
  </body></html>
