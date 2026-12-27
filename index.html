@@ -5160,4 +5160,116 @@ setInterval(()=>{
   });
 }, 300);
 </script>
+ <script>
+/* ===== PARCHE v8.3: pasos fuera, costo fijo, paquete guardado, flechas ===== */
+setInterval(()=>{
+  const vista = document.getElementById('vista');
+  if(!vista || !vista.textContent.includes('Recepcionar')) return;
+
+  // 1) Fuera los pasos 1-2-3
+  const pasos = document.getElementById('pasos71'); if(pasos) pasos.remove();
+
+  // 2) Costo por unidad NO editable (izquierda y lista derecha)
+  vista.querySelectorAll('label,span,div').forEach(e=>{
+    if(e.children.length===0 && e.textContent.toLowerCase().includes('costo por unidad')){
+      const caja = e.parentElement;
+      if(caja) caja.querySelectorAll('input').forEach(i=>{
+        i.readOnly = true;
+        i.style.setProperty('background','#2a2a2a','important');
+        i.style.setProperty('color','#aaaaaa','important');
+      });
+    }
+  });
+
+  // 4) Categoría bloqueada si el producto ya existe
+  const nombre = [...vista.querySelectorAll('input')]
+    .find(i=>i.id && i.id.toLowerCase().includes('nombre'));
+  const categoria = vista.querySelector('select');
+  if(nombre && categoria){
+    const existente = window._productoExistente80 === true && nombre.value.trim() !== '';
+    categoria.disabled = existente;
+    categoria.style.opacity = existente ? '0.55' : '1';
+  }
+
+  // 3) Unidades por paquete: se pregunta una vez y queda guardado
+  const cab = [...vista.querySelectorAll('*')].find(e=>
+    e.children.length===0 && e.textContent.includes('Buscar y agregar'));
+  if(cab && nombre && !document.getElementById('paquete80')){
+    const caja = cab.parentElement;
+    const div = document.createElement('div');
+    div.id = 'paquete80';
+    div.innerHTML =
+      '<label style="display:block;margin:16px 0 6px;color:#9ec1ff;font-weight:bold">' +
+      'Unidades por paquete / caja / bolsa</label>' +
+      '<input id="unidPaquete80" type="number" min="1" placeholder="Ej: 6, 12, 24">' +
+      '<div id="paqueteMsg80" style="color:#8f8;font-size:13px;margin-top:4px"></div>';
+    const btn = [...caja.querySelectorAll('button')]
+      .find(b=>b.textContent.includes('Agregar'));
+    if(btn) btn.before(div); else caja.appendChild(div);
+    const campo = document.getElementById('unidPaquete80');
+    campo.style.cssText = 'display:block;width:100%;box-sizing:border-box;padding:13px;' +
+      'border-radius:12px;border:2px solid #33415e;background:#1e2536;color:#fff;font-size:16px';
+    campo.addEventListener('change', ()=>{
+      const n = nombre.value.trim().toLowerCase();
+      if(n && campo.value){
+        localStorage.setItem('paquete_' + n, campo.value);
+        document.getElementById('paqueteMsg80').textContent =
+          '✅ Guardado: ' + campo.value + ' unidades por paquete. No te lo vuelvo a preguntar.';
+      }
+    });
+  }
+  // Si el producto ya tiene paquete guardado, llenarlo solo
+  const campoPaq = document.getElementById('unidPaquete80');
+  if(campoPaq && nombre && nombre.value.trim()){
+    const guardado = localStorage.getItem('paquete_' + nombre.value.trim().toLowerCase());
+    if(guardado && campoPaq.value !== guardado){
+      campoPaq.value = guardado;
+      const msg = document.getElementById('paqueteMsg80');
+      if(msg) msg.textContent = '✅ Ya registrado: ' + guardado + ' unidades por paquete.';
+    }
+  }
+}, 300);
+
+// Marcar si el producto vino de la lista (ya existe) o es nuevo
+document.addEventListener('click', e=>{
+  if(e.target.textContent && e.target.textContent.trim() === 'Elegir')
+    window._productoExistente80 = true;
+}, true);
+document.addEventListener('input', e=>{
+  const vista = document.getElementById('vista'); if(!vista) return;
+  const nombre = [...vista.querySelectorAll('input')]
+    .find(i=>i.id && i.id.toLowerCase().includes('nombre'));
+  if(nombre && e.target === nombre) window._productoExistente80 = false;
+}, true);
+
+/* 5) Flechas: el buscador dice "Escribe el nombre..." */
+if(!window._flechas83){
+  window._flechas83 = true;
+  window._idx83 = -1;
+  document.addEventListener('keydown', e=>{
+    if(!['ArrowDown','ArrowUp','Enter'].includes(e.key)) return;
+    const vista = document.getElementById('vista'); if(!vista) return;
+    const buscador = [...vista.querySelectorAll('input')].find(i=>
+      i.placeholder && (i.placeholder.toLowerCase().includes('escribe') ||
+                        i.placeholder.toLowerCase().includes('buscar')));
+    if(!buscador || document.activeElement !== buscador) return;
+    const elegir = [...vista.querySelectorAll('button')]
+      .filter(b=>b.textContent.trim() === 'Elegir' && b.offsetParent !== null);
+    if(!elegir.length) return;
+    e.preventDefault(); e.stopPropagation();
+    if(e.key === 'Enter' && window._idx83 >= 0 && elegir[window._idx83]){
+      elegir[window._idx83].click(); window._idx83 = -1; return;
+    }
+    elegir.forEach(b=>{ if(b.parentElement) b.parentElement.style.outline = ''; });
+    window._idx83 = e.key === 'ArrowDown'
+      ? Math.min(window._idx83 + 1, elegir.length - 1)
+      : Math.max(window._idx83 - 1, 0);
+    const fila = elegir[window._idx83].parentElement;
+    if(fila){
+      fila.style.outline = '3px solid #4da3ff';
+      fila.scrollIntoView({block:'nearest'});
+    }
+  }, true);
+}
+</script>
  </body></html>
