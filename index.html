@@ -4462,4 +4462,59 @@ dibujarCarrito=eval('('+dibujarCarrito.toString()
 +')');
 dibujarCarrito();
 </script>
+ <script>
+/* ===== PARCHE v6.48: punto 1 caja, apertura anterior + arqueo ===== */
+(function(){
+ const _movCaja=movCaja, _salir=salir;
+ movCaja=async function(tipo){
+  if(tipo!='apertura')return _movCaja(tipo);
+  const {data}=await sb.from('caja_mov').select('*')
+   .eq('tienda_id',tienda()).eq('tipo','cierre')
+   .order('created_at',{ascending:false}).limit(1);
+  const anterior=data&&data.length?+data[0].monto:0;
+  formulario('Apertura de caja',[
+   ['monto','Monto de apertura Bs (cierre anterior: '+bs(anterior)+')','number',anterior]
+  ],async v=>{
+   if(v.monto===''||+v.monto<0)return aviso('⚠️ Falta monto','Pon el monto de apertura.');
+   await sb.from('caja_mov').insert({tienda_id:tienda(),usuario_id:usuario.id,
+    tipo:'apertura',concepto:'Apertura (anterior '+bs(anterior)+')',monto:+v.monto});
+   aviso('✓ CAJA ABIERTA','Apertura: '+bs(+v.monto),()=>cargar());
+  });
+ };
+ cerrarTurno=async function(){
+  const d=await datosCaja();
+  const enCaja=d.apertura+d.efectivo+d.pagosFiado-d.egresos;
+  formulario('Arqueo obligatorio para cerrar',[
+   ['contado','Cuenta el efectivo de la caja Bs','number',''],
+   ['pin','Crea tu PIN de cierre (4 números)','password','']
+  ],async v=>{
+   if(v.contado===''||+v.contado<0)return aviso('⚠️ Falta arqueo','Cuenta el efectivo y pon el monto.');
+   if(!v.pin||v.pin.length<4)return aviso('⚠️ PIN muy corto','Pon al menos 4 números.');
+   const contado=+v.contado, dif=contado-enCaja;
+   await sb.from('caja_mov').insert({tienda_id:tienda(),usuario_id:usuario.id,tipo:'cierre',
+    concepto:'Cierre '+perfil.nombre+' | Ventas '+bs(d.efectivo+d.qr+d.tarjeta)
+    +' | Efectivo '+bs(d.efectivo)+' | QR '+bs(d.qr)+' | Pagos fiado '+bs(d.pagosFiado)
+    +' | Fiado dado '+bs(d.fiado)+' | Egresos '+bs(d.egresos)+' | En caja '+bs(enCaja)
+    +' | Arqueo contado '+bs(contado)+' | Diferencia '+bs(dif),monto:contado});
+   localStorage.setItem('pinCierre',v.pin);
+   $('modal').innerHTML=`<div class="modal"><div><h2>Extracto de cierre</h2><table>
+   <tr><td>Ventas en efectivo</td><td>${bs(d.efectivo)}</td></tr>
+   <tr><td>Ventas QR</td><td>${bs(d.qr)}</td></tr>
+   <tr><td>Pagos de fiado</td><td>${bs(d.pagosFiado)}</td></tr>
+   <tr><td>Salió de caja</td><td>${bs(d.egresos)}</td></tr>
+   <tr><td><b>Debe haber en caja</b></td><td><b>${bs(enCaja)}</b></td></tr>
+   <tr><td><b>Contaste</b></td><td><b>${bs(contado)}</b></td></tr>
+   <tr><td><b>Diferencia</b></td><td><b style="color:${dif==0?'#00e676':'#ff5252'}">${bs(dif)} ${dif==0?'✓ CUADRA':dif>0?'SOBRA':'FALTA'}</b></td></tr></table>
+   <p>Turno cerrado. La próxima apertura arranca con ${bs(contado)}.</p>
+   <button class="rojo" onclick="pantallaBloqueo()">Bloquear ahora</button>
+   <button class="gris" id="btnSalirCierre">Cerrar sesión</button></div></div>`;
+   $('btnSalirCierre').onclick=()=>_salir();
+  });
+ };
+ salir=function(){
+  confirmar('⚠️ Arqueo obligatorio','Para cerrar sesión primero cuentas la caja. ¿Vamos al arqueo?',
+   ()=>cerrarTurno());
+ };
+})();
+</script>
  </body></html>
