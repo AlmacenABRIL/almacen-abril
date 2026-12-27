@@ -5244,4 +5244,18 @@ document.addEventListener('click',e=>{
  if(nombre)abrirRolV95(nombre);
 },true);
 </script>
+ <script>
+/* v9.6: arriba solo el nombre, sin rol */
+try{_nombreArriba=_nombreArriba.replace(/\s*\(.*\)$/,'')}catch(e){}
+setInterval(()=>{
+ document.querySelectorAll('*').forEach(e=>{
+  if(e.children.length)return;
+  const t=e.textContent.trim();
+  const m=t.match(/^(.+?) \((Dueño|Vendedor|Empleado|Administrador|Supervisor)\)$/);
+  if(m&&e.tagName!='LABEL')e.textContent=m[1];
+  if(e.tagName=='LABEL'&&/\(Dueño\)$/.test(t)&&e.parentElement.querySelector('#rpUsuario'))
+   e.textContent='Usuario de acceso';
+ });
+},300);
+</script>
  </body></html>
