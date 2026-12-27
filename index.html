@@ -4873,4 +4873,118 @@ vistaRecepcionar = function(){
   }, 90);
 };
 </script>
+ <script>
+/* ===== PARCHE v7.4: fondo blanco + arreglos recepción ===== */
+const _vistaRecepcionar74 = vistaRecepcionar;
+vistaRecepcionar = function(){
+  _vistaRecepcionar74();
+  setTimeout(()=>{
+    const vista = document.getElementById('vista'); if(!vista) return;
+
+    // 1) Fondo blanco en toda la página
+    vista.style.cssText += ';background:#ffffff;color:#1a1a1a;padding:16px;border-radius:16px';
+    document.body.style.background = '#eef1f6';
+
+    const arreglar = ()=>{
+      // 3) Fuera "otra tienda" sí o sí
+      vista.querySelectorAll('label,span,div,p').forEach(e=>{
+        const t = e.textContent.toLowerCase();
+        if(t.includes('otra tienda') && !t.includes('transferencia') && t.length < 90){
+          e.style.display = 'none';
+          e.querySelectorAll('input').forEach(i=>{ i.value = 0; });
+        }
+      });
+      vista.querySelectorAll('input').forEach(i=>{
+        if(i.id && i.id.toLowerCase().includes('otra')){ i.value = 0; i.style.display = 'none'; }
+      });
+
+      // 2) IR A VENTAS lejos del Proveedor: al final de la página
+      vista.querySelectorAll('button').forEach(b=>{
+        if(b.textContent.includes('IR A VENTAS') && !b._74){
+          b._74 = true;
+          b.style.cssText += ';position:static;display:block;margin:18px 0 4px auto';
+          vista.appendChild(b);
+        }
+      });
+
+      // 1) Tarjetas e inputs claros
+      vista.querySelectorAll('.card').forEach(c=>{
+        c.style.cssText += ';background:#f7f9fc;color:#1a1a1a;border:1px solid #dbe2ee';
+      });
+      vista.querySelectorAll('input,select').forEach(i=>{
+        if(i.style.display !== 'none')
+          i.style.cssText += ';background:#ffffff;color:#1a1a1a;border:2px solid #c4d2e8';
+      });
+      vista.querySelectorAll('label').forEach(l=>{
+        if(l.style.display !== 'none') l.style.color = '#2456a6';
+      });
+
+      // 4) Sin foquito: el recuadro solo sale cuando hay cálculo
+      const calc = document.getElementById('calc73');
+      if(calc) calc.style.display = calc.textContent.includes('💡') ? 'none' : '';
+
+      // 6) Pago mixto: efectivo + QR + deuda automática
+      const cab = [...vista.querySelectorAll('*')].find(e=>
+        e.children.length===0 && e.textContent.includes('Lo que vas registrando'));
+      if(cab && !document.getElementById('pago74')){
+        const caja = cab.parentElement;
+        const div = document.createElement('div');
+        div.id = 'pago74';
+        div.style.cssText = 'background:#fff8e6;border:2px solid #f0c94a;border-radius:16px;padding:16px;margin-top:16px;color:#1a1a1a';
+        div.innerHTML =
+          '<b>💵 ¿Cómo pagaste esta compra?</b><br><br>' +
+          '<label>Total de la cuenta Bs</label>' +
+          '<input id="pTotal74" type="number" step="any" placeholder="Ej: 800">' +
+          '<label>Pagado en efectivo Bs</label>' +
+          '<input id="pEfectivo74" type="number" step="any" placeholder="Ej: 300">' +
+          '<label>Pagado por QR Bs</label>' +
+          '<input id="pQr74" type="number" step="any" placeholder="Ej: 200">' +
+          '<div id="pDeuda74" style="font-size:18px;margin-top:12px"></div>';
+        caja.appendChild(div);
+        div.querySelectorAll('label').forEach(l=>l.style.cssText='display:block;margin:10px 0 4px;color:#8a6d00;font-weight:bold');
+        div.querySelectorAll('input').forEach(i=>i.style.cssText='display:block;width:100%;box-sizing:border-box;padding:12px;border-radius:10px;border:2px solid #e3cf8a;background:#fff;color:#1a1a1a;font-size:16px');
+        const pintar = ()=>{
+          const t = parseFloat(document.getElementById('pTotal74').value)||0;
+          const e = parseFloat(document.getElementById('pEfectivo74').value)||0;
+          const q = parseFloat(document.getElementById('pQr74').value)||0;
+          const d = t - e - q;
+          window.pagoMixto74 = {total:t, efectivo:e, qr:q, deuda:Math.max(d,0)};
+          document.getElementById('pDeuda74').innerHTML =
+            t===0 ? '' :
+            d > 0 ? '🔴 Quedas debiendo: <b>Bs ' + d.toFixed(2) + '</b>' :
+            d < 0 ? '⚠️ Pagaste Bs ' + Math.abs(d).toFixed(2) + ' de más' :
+                    '✅ Cuenta pagada completa';
+        };
+        div.querySelectorAll('input').forEach(i=>i.addEventListener('input', pintar));
+      }
+    };
+
+    arreglar();
+    if(vista._obs74) vista._obs74.disconnect();
+    let espera;
+    vista._obs74 = new MutationObserver(()=>{
+      clearTimeout(espera); espera = setTimeout(arreglar, 90);
+    });
+    vista._obs74.observe(vista, {childList:true, subtree:true});
+
+    // 5) Flechas en la lista de búsqueda
+    vista.addEventListener('keydown', e=>{
+      if(!['ArrowDown','ArrowUp','Enter'].includes(e.key)) return;
+      const buscador = vista.querySelector('input');
+      if(document.activeElement !== buscador) return;
+      const items = [...vista.querySelectorAll('div,li')].filter(x=>
+        x.onclick && x.offsetParent !== null && x.textContent.trim().length > 2);
+      if(!items.length) return;
+      e.preventDefault(); e.stopPropagation();
+      let i = items.findIndex(x=>x._sel74);
+      if(e.key === 'Enter' && i >= 0){ items[i].click(); return; }
+      items.forEach(x=>{ x._sel74 = false; x.style.background = ''; });
+      i = e.key === 'ArrowDown' ? Math.min(i+1, items.length-1) : Math.max(i-1, 0);
+      items[i]._sel74 = true;
+      items[i].style.background = '#cfe1ff';
+      items[i].scrollIntoView({block:'nearest'});
+    }, true);
+  }, 90);
+};
+</script>
  </body></html>
