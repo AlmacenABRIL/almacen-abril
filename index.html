@@ -4462,4 +4462,33 @@ dibujarCarrito=eval('('+dibujarCarrito.toString()
 +')');
 dibujarCarrito();
 </script>
+ <script>
+/* ===== v7.3: 11 manual por defecto + boton FOTO/IA, 3 sin "otra tienda" ===== */
+(function(){
+ const css=document.createElement('style');
+ css.textContent='form label{display:block;margin-top:12px}form input,form select{width:100%}';
+ document.head.appendChild(css);
+ setInterval(()=>{
+  /* 3: fuera "van a la otra tienda", siempre en 0 */
+  const otra=document.getElementById('recOtra');
+  if(otra){otra.value=0;otra.style.display='none';
+   const lab=otra.previousElementSibling;
+   if(lab&&lab.tagName=='LABEL')lab.style.display='none';}
+  if(window.recItems)recItems.forEach(i=>i.otra=0);
+  document.querySelectorAll('#recLista label').forEach(l=>{
+   if(l.textContent.includes('otra tienda')){
+    l.style.display='none';
+    if(l.nextElementSibling)l.nextElementSibling.style.display='none';}});
+  /* 11: factura con foto escondida, solo con boton */
+  const tit=[...document.querySelectorAll('h3')].find(h=>h.textContent.includes('Factura con foto'));
+  if(tit&&!document.getElementById('btnFotoIA')){
+   const card=tit.closest('.card');card.style.display='none';card.id='cardFotoIA';
+   const b=document.createElement('button');
+   b.id='btnFotoIA';b.className='morado';b.textContent='📷 FOTO / IA';
+   b.onclick=()=>{card.style.display=card.style.display=='none'?'':'none';};
+   card.parentNode.insertBefore(b,card);
+  }
+ },500);
+})();
+</script>
  </body></html>
