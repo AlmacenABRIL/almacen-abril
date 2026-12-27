@@ -4584,4 +4584,45 @@ setInterval(()=>{
  });
 },300);
 </script>
+ <script>
+/* v7.8: efectivo y QR escribibles, lo que falta es deuda */
+setInterval(()=>{
+ document.querySelectorAll('input').forEach(inp=>{
+  const antes=(inp.previousSibling&&inp.previousSibling.textContent)||'';
+  if(antes.includes('Efectivo Bs')||antes.includes('QR Bs')){
+   inp.readOnly=false;inp.disabled=false;inp.style.opacity='1';
+  }
+ });
+ const warn=[...document.querySelectorAll('*')].find(e=>e.children.length==0&&e.textContent.includes('Suma Bs'));
+ if(warn){
+  const ins=[...document.querySelectorAll('input')];
+  const ef=ins.find(x=>((x.previousSibling||{}).textContent||'').includes('Efectivo Bs'));
+  const qr=ins.find(x=>((x.previousSibling||{}).textContent||'').includes('QR Bs'));
+  const total=(recItems||[]).reduce((a,i)=>a+i.cantidad*i.costo,0);
+  const deuda=total-(+ef.value||0)-(+qr.value||0);
+  warn.textContent=deuda>0.009?'Queda debiendo: Bs '+deuda.toFixed(2)
+   :deuda<-0.009?'⚠️ Pagas de más: Bs '+(-deuda).toFixed(2):'✓ Pagado completo';
+  warn.style.color=deuda<-0.009?'#ff5252':'#ffb300';
+ }
+},300);
+revisarRecepcion=function(){
+ const proveedor=$('proveedor').value.trim();
+ if(!proveedor)return aviso('⚠️ Falta proveedor','Pon de quién es la mercadería.');
+ const ins=[...document.querySelectorAll('input')];
+ const efInp=ins.find(x=>((x.previousSibling||{}).textContent||'').includes('Efectivo Bs'));
+ const qrInp=ins.find(x=>((x.previousSibling||{}).textContent||'').includes('QR Bs'));
+ const efectivo=efInp?+efInp.value||0:0, qr=qrInp?+qrInp.value||0:0;
+ const total=recItems.reduce((a,i)=>a+i.cantidad*i.costo,0);
+ if(efectivo+qr>total+0.009)
+  return aviso('⚠️ Pagas de más','Total Bs '+total.toFixed(2)+' y estás pagando Bs '+(efectivo+qr).toFixed(2));
+ $('modal').innerHTML=`<div class="modal"><div><h2>Revisa la recepción</h2>
+ <p>Proveedor: <b>${esc(proveedor)}</b> · Tienda ${tienda()}</p>
+ ${recItems.map(i=>`<div class="item"><span>${esc(i.nombre)} x ${i.cantidad}</span><b>${bs(i.cantidad*i.costo)}</b></div>`).join('')}
+ <div class="total">Total: ${bs(total)}</div>
+ <p>Efectivo ${bs(efectivo)} · QR ${bs(qr)} · <b>Debiendo ${bs(Math.max(0,total-efectivo-qr))}</b></p>
+ <button class="verde" id="recOk">✓ CONFIRMAR RECEPCIÓN</button>
+ <button class="gris" onclick="cerrarModal()">← VOLVER A EDITAR</button></div></div>`;
+ $('recOk').onclick=()=>{$('recOk').disabled=true;cerrarModal();confirmarRecepcion(proveedor,efectivo,qr);};
+};
+</script>
  </body></html>
