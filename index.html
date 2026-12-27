@@ -5272,4 +5272,24 @@ if(!window._flechas83){
   }, true);
 }
 </script>
+ <script>
+/* ===== PARCHE v8.4: desbloquear campos, solo costo fijo ===== */
+setInterval(()=>{
+  const vista = document.getElementById('vista');
+  if(!vista || !vista.textContent.includes('Recepcionar')) return;
+  vista.querySelectorAll('input').forEach(i=>{ i.readOnly = false; });
+  vista.querySelectorAll('label,span,div').forEach(e=>{
+    if(e.children.length===0 &&
+       e.textContent.trim().toLowerCase().startsWith('costo por unidad')){
+      let sig = e.nextElementSibling;
+      if(sig && sig.tagName !== 'INPUT') sig = sig.querySelector('input');
+      if(sig){
+        sig.readOnly = true;
+        sig.style.setProperty('background','#2a2a2a','important');
+        sig.style.setProperty('color','#aaaaaa','important');
+      }
+    }
+  });
+}, 300);
+</script>
  </body></html>
