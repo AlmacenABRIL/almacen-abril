@@ -4202,4 +4202,62 @@ document.addEventListener('submit',()=>{
  },100);
 },true);
 </script>
+ <script>
+/* ===== PARCHE v6.32: existente = total automatico, sin campo precio venta ===== */
+window._recModificando=false;
+function recUI32(){
+ const precio=$('recPrecio');if(!precio)return;
+ const labPrecio=precio.previousElementSibling;
+ const existente=!!window._recId;
+ precio.style.display=existente?'none':'';
+ if(labPrecio&&labPrecio.tagName=='LABEL')labPrecio.style.display=existente?'none':'';
+ const tot=$('recTotalPagado');
+ if(tot){
+  const labTot=tot.previousElementSibling;
+  if(labTot&&labTot.tagName=='LABEL')labTot.textContent=existente?'Total a pagar (calculado solo) Bs':'Cuánto pagué en total por este producto Bs';
+  tot.readOnly=existente&&!window._recModificando;
+  let btn=$('recBtnModificar');
+  if(existente&&!btn){
+   btn=document.createElement('button');
+   btn.id='recBtnModificar';btn.type='button';
+   btn.onclick=()=>{
+    window._recModificando=!window._recModificando;
+    if(!window._recModificando&&+$('recCantidad').value>0&&+$('recTotalPagado').value>0)
+     $('recCosto').value=(+$('recTotalPagado').value/+$('recCantidad').value).toFixed(4);
+    recUI32();calcRec4();
+    if(window._recModificando)$('recTotalPagado').focus();
+   };
+   tot.after(btn);
+  }
+  if(btn){btn.style.display=existente?'':'none';btn.textContent=window._recModificando?'✅ Correcto, dejar ese total':'✏️ Modificar total';}
+ }
+}
+calcRec4=function(){
+ const cant=+$('recCantidad')?.value||0;
+ const totEl=$('recTotalPagado');
+ if(window._recId){
+  const costo=+$('recCosto')?.value||0;
+  if(totEl&&!window._recModificando&&cant>0&&costo>0)totEl.value=(cant*costo).toFixed(2);
+  if(window._recModificando&&totEl&&cant>0&&+totEl.value>0)$('recCosto').value=(+totEl.value/cant).toFixed(4);
+  const sug=$('recSugerencia');if(sug)sug.innerHTML=cant>0&&costo>0?'Total calculado: <b>'+cant+' × Bs '+costo.toFixed(2)+' = Bs '+(cant*costo).toFixed(2)+'</b>':'';
+  recUI32();return;
+ }
+ const tot=+$('recTotalPagado')?.value||0;
+ if(tot>0&&cant>0)$('recCosto').value=(tot/cant).toFixed(4);
+ const costo=+$('recCosto')?.value||0;
+ if(!$('recSugerencia'))return;
+ if(costo<=0){$('recSugerencia').innerHTML='';return;}
+ const p18=costo*1.18,p20=costo*1.20;
+ const sug=Math.round(p20*2)/2;
+ $('recPrecio').value=sug;
+ $('recSugerencia').innerHTML='Costo por unidad: <b>Bs '+costo.toFixed(2)+'</b><br>Venta sugerida 18%: Bs '+p18.toFixed(2)+' · 20%: Bs '+p20.toFixed(2)+'<br>Te puse <b>Bs '+sug.toFixed(2)+'</b>, lo puedes cambiar.';
+ recUI32();
+};
+const _elegirRecOrig32=elegirRec;
+elegirRec=function(id){window._recModificando=false;_elegirRecOrig32(id);recUI32();calcRec4();};
+document.addEventListener('input',e=>{
+ if(e.target.id=='recBuscar'){window._recModificando=false;setTimeout(recUI32,50);}
+ if(e.target.id=='recCantidad'||e.target.id=='recCosto'||e.target.id=='recTotalPagado')calcRec4();
+});
+</script>
  </body></html>
