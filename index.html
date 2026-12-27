@@ -4171,4 +4171,35 @@ async function _excelComprasDetallado(){
  };
 }
 </script>
+ <script>
+/* ===== PARCHE v6.31: elegir existente pone su precio real y bloquea ===== */
+const _elegirRecOrig31=elegirRec;
+elegirRec=function(id){
+ _elegirRecOrig31(id);
+ const p=productos.find(x=>x.id==id);
+ const n=$('recNombre');if(!n||!p)return;
+ const precioReal=+p.precio_venta||+p.precio||0;
+ if(precioReal)$('recPrecio').value=precioReal.toFixed(2);
+ n.disabled=true;$('recCat').disabled=true;$('recPrecio').disabled=true;
+ document.querySelectorAll('div,small,p').forEach(el=>{
+  if(!el.querySelector('input')&&el.textContent.includes('Venta sugerida'))el.style.display='none';
+ });
+ let a=$('recExistenteAviso');
+ if(!a){a=document.createElement('div');a.id='recExistenteAviso';n.parentNode.insertBefore(a,n.previousSibling);}
+ a.innerHTML='✅ <b>Producto existente seleccionado.</b> Precio de venta actual: <b>'+bs(precioReal)+'</b>. No se crea uno nuevo.';
+};
+document.addEventListener('input',e=>{
+ if(e.target.id=='recBuscar'){
+  window._recId=null;
+  ['recNombre','recCat','recPrecio'].forEach(i=>{const el=$(i);if(el)el.disabled=false;});
+  const a=$('recExistenteAviso');if(a)a.remove();
+ }
+});
+document.addEventListener('submit',()=>{
+ setTimeout(()=>{
+  ['recNombre','recCat','recPrecio'].forEach(i=>{const el=$(i);if(el)el.disabled=false;});
+  const a=$('recExistenteAviso');if(a)a.remove();
+ },100);
+},true);
+</script>
  </body></html>
