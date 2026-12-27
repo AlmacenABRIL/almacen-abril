@@ -4396,4 +4396,17 @@ dibujarCarrito();
 body{padding-top:44px}
 #reloj{top:0;left:0;right:0;transform:none;border-radius:0;text-align:center;font-size:16px;padding:9px 0;background:#0b1220;border-bottom:2px solid #f59e0b}
 </style>
+ <style>
+.mixtoGrid{display:grid!important;grid-template-columns:110px 1fr;gap:8px;align-items:center}
+.mixtoGrid input{width:100%!important;box-sizing:border-box;font-size:18px;padding:8px}
+.mixtoGrid button{grid-column:1/-1;width:100%}
+</style>
+<script>
+/* ===== PARCHE v6.40: mixto diagramado ===== */
+setInterval(()=>{
+ const ef=$('mixtoEf');if(!ef)return;
+ const box=ef.parentElement;
+ if(box&&!box.classList.contains('mixtoGrid'))box.classList.add('mixtoGrid');
+},500);
+</script>
  </body></html>
