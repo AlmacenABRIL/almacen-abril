@@ -5077,4 +5077,20 @@ setInterval(()=>{
  }
 },600);
 </script>
+ <script>
+/* v8.8: dominio valido para usuarios sin correo */
+const _fetchOrig=window.fetch.bind(window);
+window.fetch=function(url,opt){
+ if(typeof url=='string'&&url.includes('/auth/v1/')&&opt&&opt.body){
+  opt={...opt,body:opt.body.replaceAll('@abril.local','@almacenabril.com')};
+ }
+ return _fetchOrig(url,opt);
+};
+const _signIn2=sb.auth.signInWithPassword.bind(sb.auth);
+sb.auth.signInWithPassword=function(o){
+ if(o&&o.email&&!o.email.includes('@'))
+  o.email=o.email.trim().toLowerCase()+'@almacenabril.com';
+ return _signIn2(o);
+};
+</script>
  </body></html>
