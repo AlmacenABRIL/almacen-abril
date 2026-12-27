@@ -4436,4 +4436,16 @@ if($('pagos'))$('pagos').style.display=carrito.length?'grid':'none';
 };
 dibujarCarrito();
 </script>
+ <script>
+/* ===== PARCHE v6.42: descuento 6+ para todo menos excluidos ===== */
+(function(){
+ const limpia=fn=>eval('('+fn.toString()
+  .replace(/i\.suelto&&/g,'')
+  .replace(/!i\.suelto\|\|/g,'')
+  .replace(/&&i\.suelto/g,'')+')');
+ dibujarCarrito=limpia(dibujarCarrito);
+ if(typeof descItem=='function')descItem=limpia(descItem);
+ dibujarCarrito();
+})();
+</script>
  </body></html>
