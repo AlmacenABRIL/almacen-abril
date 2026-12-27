@@ -4491,4 +4491,50 @@ dibujarCarrito();
  },500);
 })();
 </script>
+ <script>
+/* ===== v7.4: 11 manual + FOTO/IA, 3 sin otra tienda, costo fijo, nombre editable ===== */
+(function(){
+ const css=document.createElement('style');
+ css.textContent='form label{display:block;margin-top:12px}form input,form select{width:100%}';
+ document.head.appendChild(css);
+ setInterval(()=>{
+  const otra=document.getElementById('recOtra');
+  if(otra){otra.value=0;otra.style.display='none';
+   const lab=otra.previousElementSibling;
+   if(lab&&lab.tagName=='LABEL')lab.style.display='none';}
+  if(window.recItems)recItems.forEach(i=>i.otra=0);
+  document.querySelectorAll('#recLista label').forEach(l=>{
+   if(l.textContent.includes('otra tienda')){
+    l.style.display='none';
+    if(l.nextElementSibling)l.nextElementSibling.style.display='none';}});
+  const tit=[...document.querySelectorAll('h3')].find(h=>h.textContent.includes('Factura con foto'));
+  if(tit&&!document.getElementById('btnFotoIA')){
+   const card=tit.closest('.card');card.style.display='none';card.id='cardFotoIA';
+   const b=document.createElement('button');
+   b.id='btnFotoIA';b.className='morado';b.textContent='📷 FOTO / IA';
+   b.onclick=()=>{card.style.display=card.style.display=='none'?'':'none';};
+   card.parentNode.insertBefore(b,card);
+  }
+  const rc=document.getElementById('recCosto');
+  if(rc){rc.readOnly=true;rc.style.opacity='.55';}
+  document.querySelectorAll('#recLista input').forEach((inp,i)=>{
+   if(i%3==1){inp.readOnly=true;inp.style.opacity='.55';}});
+  const n=document.getElementById('recNombre');
+  if(n){n.readOnly=false;n.disabled=false;}
+ },500);
+ const _confRecOrig=confirmarRecepcion;
+ confirmarRecepcion=async function(...a){
+  for(const i of recItems){
+   if(i.producto_id&&i.nombre){
+    const dup=productos.find(x=>x.id!=i.producto_id&&x.nombre.toLowerCase()==i.nombre.toLowerCase());
+    if(dup)return aviso('⚠️ Nombre repetido','Ya existe otro producto llamado '+i.nombre);
+    await sb.from('productos').update({nombre:i.nombre}).eq('id',i.producto_id);
+    const p=productos.find(x=>x.id==i.producto_id);
+    if(p)p.nombre=i.nombre;
+   }
+  }
+  return _confRecOrig(...a);
+ };
+})();
+</script>
  </body></html>
