@@ -4309,4 +4309,21 @@ setInterval(()=>{
  pagos.appendChild(btn);
 },600);
 </script>
+ <script>
+/* ===== PARCHE v6.34: precio correcto en tarjetas ===== */
+dibujarProductos=function(){
+ const q=($('buscar')?.value||'').trim().toLowerCase();
+ const cont=$('productos');if(!cont)return;
+ if(!q&&catSel=='TODAS'){cont.innerHTML='<div style="opacity:.6;padding:12px">Escribe para buscar un producto…</div>';return;}
+ cont.style.cssText='display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px';
+ const lista=productos.filter(p=>(catSel=='TODAS'||p.categoria==catSel)&&(!q||p.nombre.toLowerCase().includes(q)||(p.codigo||'').includes(q)));
+ cont.innerHTML=lista.length?lista.map(p=>`
+ <div class="prod" style="padding:20px;cursor:pointer" onclick="agregar(${p.id})">
+  <div style="font-size:22px;font-weight:bold;line-height:1.25">${esc(p.nombre)}</div>
+  <div style="font-size:24px;font-weight:bold;margin:8px 0">${bs(p.precio)}</div>
+  <div style="font-size:15px;opacity:.8">Stock ${stock[p.id]??0} · ${esc(p.categoria||'')}</div>
+  ${esCigarro(p)?`<button class="gris" style="font-size:16px;padding:10px;margin-top:10px" onclick="event.stopPropagation();agregarSuelto(${p.id})">🚬 Suelto</button> <button class="gris" style="font-size:16px;padding:10px;margin-top:10px" onclick="event.stopPropagation();abrirCajetilla(${p.id})">📦 Cajetilla</button>`:''}
+ </div>`).join(''):'<div style="padding:12px">Sin resultados para "'+q+'"</div>';
+};
+</script>
  </body></html>
