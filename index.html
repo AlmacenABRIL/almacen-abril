@@ -4640,4 +4640,105 @@ window.vistaCompras=eval('('+window.vistaCompras.toString()
  .replace("tabsInf('compras')","(typeof tabsInf=='function'?tabsInf('compras'):'')")
 +')');
 </script>
+ <script>
+/* ===== PARCHE v7.0: Recepción + Transferencia + Paquete/Suelto ===== */
+const _vistaRecepcionar70 = vistaRecepcionar;
+vistaRecepcionar = function(){
+  _vistaRecepcionar70();
+  setTimeout(()=>{
+    const vista = document.getElementById('vista');
+    if(!vista || document.getElementById('btnFotoIA70')) return;
+
+    // 1) La tarjeta de FOTO/IA queda escondida tras un botón aparte
+    let fotoCard = null;
+    vista.querySelectorAll('.card').forEach(c=>{
+      if(c.textContent.includes('Factura con foto')) fotoCard = c;
+    });
+    if(fotoCard) fotoCard.style.display = 'none';
+
+    // 2) Sacar "van a la otra tienda" del formulario
+    vista.querySelectorAll('label').forEach(l=>{
+      if(l.textContent.toLowerCase().includes('otra tienda')){
+        l.style.display = 'none';
+        const inp = l.querySelector('input') || l.nextElementSibling;
+        if(inp){ inp.value = 0; inp.style.display = 'none'; }
+      }
+    });
+    vista.querySelectorAll('input').forEach(i=>{
+      if(i.id && i.id.toLowerCase().includes('otra')){ i.value = 0; i.style.display = 'none'; }
+    });
+
+    // 3) Botones arriba: FOTO/IA aparte + Transferencia
+    const barra = document.createElement('div');
+    barra.innerHTML =
+      '<button class="claro" id="btnFotoIA70">📷 FOTO / IA</button> ' +
+      '<button class="claro" id="btnTransf70">🔀 Transferencia a otra tienda</button>';
+    vista.prepend(barra);
+    document.getElementById('btnFotoIA70').onclick = ()=>{
+      if(fotoCard) fotoCard.style.display = fotoCard.style.display === 'none' ? '' : 'none';
+    };
+    document.getElementById('btnTransf70').onclick = ()=> vistaTransferencias();
+
+    // 4) Flechas y Enter para saltar de campo en campo
+    vista.onkeydown = e=>{
+      if(!['Enter','ArrowDown','ArrowUp'].includes(e.key)) return;
+      const campos = [...vista.querySelectorAll('input,select')]
+        .filter(x=>x.offsetParent !== null && !x.disabled);
+      const i = campos.indexOf(document.activeElement);
+      if(i < 0) return;
+      e.preventDefault();
+      const sig = e.key === 'ArrowUp' ? campos[i-1] : campos[i+1];
+      if(sig){ sig.focus(); if(sig.select) sig.select(); }
+    };
+    const primero = vista.querySelector('input,select');
+    if(primero) primero.focus();
+  }, 60);
+};
+
+/* ===== Editar producto: precio suelto + vínculo paquete/suelto ===== */
+const _editarProducto70 = editarProducto;
+editarProducto = async function(id){
+  await _editarProducto70(id);
+  const p = productos.find(x=>x.id===id); if(!p) return;
+  const guardar = document.getElementById('epGuardar'); if(!guardar) return;
+  const vinculos = JSON.parse(localStorage.getItem('vinculos70') || '{}');
+  const v = vinculos[id] || {};
+  const div = document.createElement('div');
+  div.innerHTML =
+    '<label>Unidades por paquete</label>' +
+    '<input id="epUnidades" type="number" value="'+(v.unidades||'')+'" placeholder="Ej: 12">' +
+    '<label>Precio suelto Bs (vacío = automático)</label>' +
+    '<input id="epSuelto" type="number" step="any" value="'+(p.precio_suelto||'')+'">' +
+    '<label>Producto suelto vinculado</label>' +
+    '<select id="epVinculo"><option value="">— Ninguno —</option>' +
+    productos.filter(x=>x.id!==id).map(x=>
+      '<option value="'+x.id+'"'+(v.sueltoId===x.id?' selected':'')+'>'+esc(x.nombre)+'</option>'
+    ).join('') + '</select>' +
+    '<p><small id="epCalc"></small></p>';
+  guardar.before(div);
+
+  const calc = ()=>{
+    const precio = parseFloat(document.getElementById('epPrecio').value) || 0;
+    const un = parseFloat(document.getElementById('epUnidades').value) || 0;
+    document.getElementById('epCalc').textContent =
+      un > 0 ? 'Suelto automático: Bs ' + (Math.ceil(precio/un*2)/2).toFixed(2) : '';
+  };
+  ['epPrecio','epUnidades'].forEach(i=>document.getElementById(i).oninput = calc);
+  calc();
+
+  guardar.addEventListener('click', async ()=>{
+    const un = parseFloat(document.getElementById('epUnidades').value) || null;
+    const sueltoId = document.getElementById('epVinculo').value || null;
+    vinculos[id] = {unidades: un, sueltoId: sueltoId ? Number(sueltoId) : null};
+    localStorage.setItem('vinculos70', JSON.stringify(vinculos));
+    let ps = parseFloat(document.getElementById('epSuelto').value);
+    if(isNaN(ps)){
+      const precio = parseFloat(document.getElementById('epPrecio').value) || 0;
+      ps = un ? Math.ceil(precio/un*2)/2 : null;
+    }
+    await sb.from('productos').update({precio_suelto: ps}).eq('id', id);
+    p.precio_suelto = ps;
+  });
+};
+</script>
  </body></html>
