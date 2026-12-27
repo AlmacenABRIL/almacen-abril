@@ -4736,4 +4736,31 @@ setInterval(()=>{
  if(!tit&&ya)ya.remove();
 },500);
 </script>
+ <script>
+/* v8.2: Usuarios en Empleados + Respaldo solo en Informes, junto a las pestanas */
+setInterval(()=>{
+ /* Usuarios dentro de Empleados */
+ const marca=[...document.querySelectorAll('*')].find(e=>e.children.length==0&&e.textContent.trim()=='Marcar ingreso / salida');
+ if(marca&&!$('btnUsuarios2')){
+  const b=document.createElement('button');
+  b.id='btnUsuarios2';b.textContent='👥 Usuarios y permisos';
+  b.style.margin='10px 0';b.onclick=abrirUsuarios;
+  marca.parentNode.parentNode.insertBefore(b,marca.parentNode);
+ }
+ if(!marca&&$('btnUsuarios2'))$('btnUsuarios2').remove();
+ /* Respaldo solo en Informes */
+ const resp=[...document.querySelectorAll('button')].find(e=>e.textContent.includes('RESPALDO'));
+ const tabV=[...document.querySelectorAll('button')].find(e=>e.textContent.trim()=='VENTAS');
+ const tabC=[...document.querySelectorAll('button')].find(e=>e.textContent.trim()=='COMPRAS');
+ if(resp){
+  if(tabV&&tabC){
+   if(resp.previousElementSibling!==tabC){
+    tabC.parentNode.insertBefore(resp,tabC.nextSibling);
+    resp.style.cssText='width:auto;padding:10px 16px;margin-left:8px';
+   }
+   resp.style.display='';
+  }else resp.style.display='none';
+ }
+},500);
+</script>
  </body></html>
