@@ -4365,4 +4365,28 @@ window.addEventListener('keydown',e=>{
  agregar(/^\d+$/.test(m[1])?Number(m[1]):m[1]);
 },true);
 </script>
+ <style>
+#carrito .item{font-weight:700;font-size:17px;color:#111}
+#carrito .item b{font-size:18px}
+#reloj{position:fixed;top:6px;left:50%;transform:translateX(-50%);z-index:9999;background:#111827;color:#fff;font-weight:700;font-size:17px;padding:6px 18px;border-radius:10px;pointer-events:none}
+</style>
+<script>
+/* ===== PARCHE v6.38: carrito al reves + reloj + respaldo ===== */
+dibujarCarrito=function(){
+ if(!$('carrito'))return;
+ $('carrito').innerHTML=carrito.length?[...carrito].reverse().map(i=>
+ `<div class="item"><span>${esc(i.nombre)}<br>${bs(i.precio)}</span><span><button class="gris" onclick="cambiar(${i.id},-1)">−</button> ${i.cantidad} <button class="gris" onclick="cambiar(${i.id},1)">+</button></span><b>${bs(i.cantidad*i.precio)}</b></div>`).join(''):'Sin productos';
+ $('total').textContent=bs(totalCarrito());
+};
+const reloj=document.createElement('div');reloj.id='reloj';document.body.appendChild(reloj);
+setInterval(()=>{
+ const d=new Date();
+ reloj.textContent=d.toLocaleDateString('es-BO',{weekday:'long',day:'numeric',month:'long'}).toUpperCase()+'  ·  '+d.toLocaleTimeString('es-BO',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+ const enInformes=[...document.querySelectorAll('h1,h2,h3')].some(h=>h.offsetParent&&/INFORME/i.test(h.textContent));
+ document.querySelectorAll('button').forEach(b=>{
+  if(/RESPALDO/i.test(b.textContent))b.style.display=enInformes?'':'none';
+ });
+},500);
+dibujarCarrito();
+</script>
  </body></html>
