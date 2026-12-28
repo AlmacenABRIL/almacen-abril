@@ -5266,4 +5266,49 @@ setInterval(()=>{
  });
 },300);
 </script>
+ <script>
+/* Varios códigos de barras por producto: Fanta papaya, guaraná, limón... */
+let codigosExtra=[];
+const _cargarOrig=cargar;
+cargar=async function(){
+  await _cargarOrig();
+  const {data}=await sb.from('producto_codigos').select('*');
+  codigosExtra=data||[];
+};
+function productoPorCodigo(codigo){
+  const c=codigosExtra.find(x=>String(x.codigo)==String(codigo));
+  if(c)return productos.find(p=>p.id==c.producto_id);
+  return productos.find(p=>String(p.codigo||'')==String(codigo));
+}
+codigoEscaneado=function(codigo){
+  const p=productoPorCodigo(codigo);
+  if(p){agregar(p.id);dibujarProductos();return;}
+  $('modal').innerHTML=`<div class="modal"><div><h2>Código nuevo: ${esc(codigo)}</h2>
+  <p>¿Es un producto que ya está en la lista? Se le suma este código sin borrar los otros.</p>
+  <label>Buscar el producto</label>
+  <input id="asigBuscar" placeholder="Escribe el nombre..." oninput="dibujarAsignar('${esc(codigo)}')">
+  <div id="asigLista"></div>
+  <button class="azul" onclick="formNuevoProducto('${esc(codigo)}',p=>{agregar(p.id);dibujarProductos();})">Es producto nuevo, crearlo</button>
+  <button class="gris" onclick="cerrarModal()">← Volver</button></div></div>`;
+};
+asignarCodigo=async function(id,codigo){
+  const {error}=await sb.from('producto_codigos').insert({producto_id:id,codigo:String(codigo)});
+  if(error)return aviso('⚠️ Error',error.message);
+  codigosExtra.push({producto_id:id,codigo:String(codigo)});
+  const p=productos.find(x=>x.id==id);
+  cerrarModal();agregar(id);dibujarProductos();
+  $('msg').textContent='Código sumado a '+p.nombre+' (ya tiene '+(codigosExtra.filter(c=>c.producto_id==id).length+1)+' códigos)';
+};
+dibujarProductos=function(){
+  const q=($('buscar')?.value||'').toLowerCase();
+  if(!q){$('productos').innerHTML='<p><small>Escribe arriba para buscar un producto.</small></p>';dibujarCarrito();return;}
+  const lista=productos.filter(p=>p.nombre.toLowerCase().includes(q)||(p.codigo||'').includes(q)
+    ||codigosExtra.some(c=>c.producto_id==p.id&&String(c.codigo).includes(q)));
+  $('productos').innerHTML=(lista.slice(0,300).map(p=>`<button class="prod" onclick="agregar(${p.id})">
+  <b>${esc(p.nombre)}</b><small>${esc(p.categoria||'VARIOS')}</small><br>
+  <span class="precio">${bs(p.precio)}</span></button>`).join('')
+  +(lista.length>300?'<p>Busca por nombre para ver más...</p>':''))||'<p>No existe. Créalo con + Producto nuevo y sigue vendiendo.</p>';
+  dibujarCarrito();
+};
+</script>
  </body></html>
