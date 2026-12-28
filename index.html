@@ -347,7 +347,7 @@ const p=c?productos.find(x=>x.id==c.producto_id):productos.find(x=>String(x.codi
 function dibujarAsignar(codigo){
  const q=$('asigBuscar').value.toLowerCase();if(q.length<2){$('asigLista').innerHTML='';return;}
  $('asigLista').innerHTML=productos.filter(p=>p.nombre.toLowerCase().includes(q)).slice(0,8)
- .map(p=>`<div class="item"><span>${esc(p.nombre)}</span>
+ .map(p=>`<div class="item"><span>${esc(p.nombre)}<br><small>${bs(p.precio)} · ${esc(p.categoria||'')} · ${esc(p.codigo||'sin código')}</small></span>
  <button class="verde" onclick="asignarCodigo(${p.id},'${esc(codigo)}')">Es este</button></div>`).join('');
 }
 async function asignarCodigo(id,codigo){
