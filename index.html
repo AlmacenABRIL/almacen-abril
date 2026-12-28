@@ -549,6 +549,9 @@ async function editarProducto(id){
  <label>Nombre</label><input id="epNombre" value="${esc(p.nombre)}">
  <label>Precio de compra (costo) Bs</label><input id="epCosto" type="number" step="any" value="${p.costo}">
  <label>Precio de venta Bs</label><input id="epPrecio" type="number" step="any" value="${p.precio}">
+ <label>Código de barras</label><input id="epCodigo" value="${esc(p.codigo||'')}">
+<label>Categoría</label><input id="epCat" value="${esc(p.categoria||'')}">
+<div id="epGanancia" style="font-weight:900;color:#ffb300;margin:8px 0"></div>
  <label>Existencias Tienda 1</label><input id="epT1" type="number" value="${s1?s1.cantidad:0}">
  <label>Existencias Tienda 2</label><input id="epT2" type="number" value="${s2?s2.cantidad:0}">
  <button class="verde" id="epGuardar">REVISAR Y GUARDAR →</button>
@@ -560,9 +563,8 @@ async function editarProducto(id){
   aviso('✓ ELIMINADO',p.nombre,()=>cargar());
  });
  $('epGuardar').onclick=()=>{
-  const v={nombre:$('epNombre').value.trim(),costo:+$('epCosto').value||0,precio:+$('epPrecio').value||0,t1:parseInt($('epT1').value)||0,t2:parseInt($('epT2').value)||0};
-  confirmar('Revisa los datos',v.nombre+' · Costo '+bs(v.costo)+' · Venta '+bs(v.precio)+' · T1: '+v.t1+' · T2: '+v.t2+'. ¿Guardar?',async()=>{
-   await sb.from('productos').update({nombre:v.nombre,costo:v.costo,precio:v.precio}).eq('id',id);
+const v={nombre:$('epNombre').value.trim(),costo:+$('epCosto').value||0,precio:+$('epPrecio').value||0,codigo:$('epCodigo').value.trim(),categoria:$('epCat').value.trim(),t1:parseInt($('epT1').value)||0,t2:parseInt($('epT2').value)||0};  confirmar('Revisa los datos',v.nombre+' · Costo '+bs(v.costo)+' · Venta '+bs(v.precio)+' · T1: '+v.t1+' · T2: '+v.t2+'. ¿Guardar?',async()=>{
+  await sb.from('productos').update({nombre:v.nombre,costo:v.costo,precio:v.precio,codigo:v.codigo||null,categoria:v.categoria}).eq('id',id);
    for(const [t,ex,cant] of [[1,s1,v.t1],[2,s2,v.t2]]){
     if(ex)await sb.from('stock').update({cantidad:cant}).eq('id',ex.id);
     else await sb.from('stock').insert({tienda_id:t,producto_id:id,cantidad:cant});
@@ -5312,5 +5314,18 @@ setTimeout(()=>{
 document.addEventListener('touchmove',e=>{
   if(window.scrollY===0&&e.touches[0].clientY>0){/* deja que baje solo si ya estás arriba del todo */}
 },{passive:true});
+</script>
+ <script>
+setInterval(()=>{
+  const g=document.getElementById('epGanancia');
+  if(!g)return;
+  const c=+document.getElementById('epCosto').value||0;
+  const p=+document.getElementById('epPrecio').value||0;
+  if(!c){g.textContent='Pon el costo y te calculo la ganancia';return;}
+  const pct=((p-c)/c*100).toFixed(0);
+  g.innerHTML='Ganancia: Bs '+(p-c).toFixed(2)+' ('+pct+'%)<br>'+
+  'Sugerido 20%: Bs '+(c*1.2).toFixed(2)+' · 30%: Bs '+(c*1.3).toFixed(2)+
+  '<br>40%: Bs '+(c*1.4).toFixed(2)+' · 50%: Bs '+(c*1.5).toFixed(2);
+},500);
 </script>
  </body></html>
