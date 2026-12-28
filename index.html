@@ -5361,4 +5361,39 @@ setInterval(()=>{
   }
 },500);
 </script>
+ <script>
+async function borrarCodigoExtra(codigo){
+  if(!confirm('¿Borrar el código '+codigo+' de este producto?'))return;
+  await sb.from('producto_codigos').delete().eq('producto_id',window._epId).eq('codigo',String(codigo));
+  const p=productos.find(x=>x.id==window._epId);
+  if(p&&String(p.codigo||'')===String(codigo)){
+    await sb.from('productos').update({codigo:null}).eq('id',window._epId);
+    p.codigo=null;
+    const inp=document.getElementById('epCodigo');if(inp)inp.value='';
+  }
+  codigosExtra=codigosExtra.filter(x=>!(x.producto_id==window._epId&&String(x.codigo)===String(codigo)));
+  alert('Código borrado: '+codigo);
+  editarProducto(window._epId);
+}
+setInterval(()=>{
+  const inp=document.getElementById('epCodigo');
+  if(!inp||inp.dataset.listo3||!window._epId)return;
+  inp.dataset.listo3=1;
+  document.querySelectorAll('div').forEach(d=>{
+    if(d.textContent.startsWith('Códigos extra:'))d.style.display='none';
+  });
+  const extras=(typeof codigosExtra!=='undefined'?codigosExtra:[]).filter(x=>x.producto_id==window._epId);
+  extras.forEach(x=>{
+    const fila=document.createElement('div');
+    fila.style.cssText='display:flex;justify-content:space-between;align-items:center;margin:6px 0;color:#ffd54f;font-weight:700';
+    fila.innerHTML='<span>'+x.codigo+'</span>';
+    const b=document.createElement('button');
+    b.textContent='Borrar este código';
+    b.className='rojo';b.style.cssText='min-height:44px;padding:6px 12px';
+    b.onclick=()=>borrarCodigoExtra(x.codigo);
+    fila.appendChild(b);
+    inp.after(fila);
+  });
+},500);
+</script>
  </body></html>
