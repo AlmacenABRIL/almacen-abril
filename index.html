@@ -5311,4 +5311,26 @@ dibujarProductos=function(){
   dibujarCarrito();
 };
 </script>
+ <style>
+/* Celular: sin espacio negro, venta siempre visible abajo */
+@media(max-width:800px){
+  header{padding:8px 10px} header b{font-size:18px}
+  nav{padding:6px 10px} main{padding:8px}
+  .grid{gap:8px}
+  .grid>section.card{display:flex;flex-direction:column;padding:10px;margin:0}
+  #buscar{order:1;padding:12px}
+  .grid>section.card>p{order:2;display:flex;gap:8px;margin:8px 0}
+  .grid>section.card>p button{flex:1;min-height:50px;font-size:15px;padding:8px}
+  #productos{order:3;grid-template-columns:1fr 1fr;gap:8px;margin:0}
+  #productos>p:has(small){display:none}
+  .prod{min-height:76px;padding:10px}
+  .grid aside.card{order:4;position:sticky;bottom:0;z-index:5;margin:8px 0 0;padding:10px;border:2px solid #ffb300}
+  .grid aside.card h3{margin:0 0 4px;font-size:16px}
+  #carrito{max-height:24vh;overflow:auto}
+  .total{margin:6px 0;font-size:23px}
+  .pagos{grid-template-columns:repeat(4,1fr);gap:6px}
+  .pagos button{padding:8px 2px;font-size:15px;min-height:50px}
+  .grid aside.card>button.gris{width:100%;min-height:42px;margin-top:6px}
+}
+</style>
  </body></html>
