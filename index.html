@@ -5219,7 +5219,7 @@ crearAccesoTarjeta2=async function(nombre){
  <script>
 /* v9.5: el boton Rol y permisos abre la ventana nueva si o si */
 async function abrirRolV95(nombre){
- const {data}=await sb.from('perfiles').select('*').ilike('nombre',nombre);
+const {data}=await sb.from('perfiles').select('*').ilike('nombre','%'+nombre.trim().split(' ')[0]+'%');
  const u=data&&data[0];
  if(u){
   $('modal').innerHTML=`<div class="modal"><div style="max-height:92vh;overflow:auto;width:min(760px,96vw)">
