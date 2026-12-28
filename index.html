@@ -5297,4 +5297,20 @@ setInterval(()=>{
   .grid aside.card{background:#14141f !important;opacity:1 !important;box-shadow:0 -6px 22px #000}
 }
 </style>
+ <style>
+html,body{overscroll-behavior:none;overscroll-behavior-y:none}
+#buscar{position:sticky;top:0;z-index:20;background:#1c1c2b}
+</style>
+<script>
+setInterval(()=>{try{localStorage.setItem('carritoABRIL',JSON.stringify(carrito))}catch(e){}},1000);
+setTimeout(()=>{
+  try{
+    const g=JSON.parse(localStorage.getItem('carritoABRIL')||'[]');
+    if(g.length&&!carrito.length){carrito=g;dibujarCarrito();}
+  }catch(e){}
+},1500);
+document.addEventListener('touchmove',e=>{
+  if(window.scrollY===0&&e.touches[0].clientY>0){/* deja que baje solo si ya estás arriba del todo */}
+},{passive:true});
+</script>
  </body></html>
