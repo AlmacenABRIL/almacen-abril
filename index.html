@@ -542,7 +542,7 @@ async function vistaProductos(){
  </table></div>`;
 }
 async function editarProducto(id){
- const p=productos.find(x=>x.id==id);if(!p)return;
+ const p=productos.find(x=>x.id==id);if(!p)return;window._epId=id;
  const {data:stocks}=await sb.from('stock').select('*').eq('producto_id',id);
  const s1=(stocks||[]).find(s=>s.tienda_id==1),s2=(stocks||[]).find(s=>s.tienda_id==2);
  $('modal').innerHTML=`<div class="modal"><div><h2>Editar producto</h2>
@@ -5341,6 +5341,21 @@ setInterval(()=>{
   if(extras.length){
     const d=document.createElement('div');
     d.style.cssText='color:#9a9ab0;font-weight:700;margin:4px 0';
+    d.textContent='Códigos extra: '+extras.map(x=>x.codigo).join(', ');
+    inp.after(d);
+  }
+},500);
+</script>
+ <script>
+setInterval(()=>{
+  const inp=document.getElementById('epCodigo');
+  if(!inp||inp.dataset.listo2||!window._epId)return;
+  inp.dataset.listo2=1;
+  const extras=(typeof codigosExtra!=='undefined'?codigosExtra:[]).filter(x=>x.producto_id==window._epId);
+  if(!inp.value&&extras.length)inp.value=extras[0].codigo;
+  if(extras.length){
+    const d=document.createElement('div');
+    d.style.cssText='color:#ffd54f;font-weight:700;margin:4px 0';
     d.textContent='Códigos extra: '+extras.map(x=>x.codigo).join(', ');
     inp.after(d);
   }
