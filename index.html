@@ -4317,12 +4317,13 @@ cerrarModal=function(){_cerrarModal33();if($('buscar'))focoBuscar33();};
 /* pago mixto */
 setInterval(()=>{
  const pagos=$('pagos');if(!pagos||$('btnMixto'))return;
+let p=$('panelMixto');if(p&&Number(p.dataset.total)!==totalFinal())p.remove();
  const btn=document.createElement('button');
  btn.id='btnMixto';btn.textContent='💵📱 Mixto';btn.className='azul';
  btn.onclick=()=>{
-  let panel=$('panelMixto');
-  if(panel){panel.remove();return;}
-  panel=document.createElement('div');panel.id='panelMixto';
+let panel=$('panelMixto');
+if(panel){panel.remove();return;}
+panel=document.createElement('div');panel.id='panelMixto';panel.dataset.total=totalFinal();
   panel.style.cssText='background:#1b2a1b;border:1px solid #2e7d32;border-radius:10px;padding:12px;margin:10px 0';
   panel.innerHTML='<b>Pago mixto</b> Total: '+bs(totalFinal())+'<br><label>Efectivo Bs</label><input id="mixEfectivo" type="number" step="any" placeholder="Ej: 20"><label>QR Bs</label><input id="mixQr" type="number" step="any"><button class="verde" id="mixCobrar">Cobrar mixto</button>';
   pagos.after(panel);
