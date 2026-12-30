@@ -4209,6 +4209,7 @@ elegirRec=function(id){
  const n=$('recNombre');if(!n||!p)return;
  const precioReal=+p.precio_venta||+p.precio||0;
  if(precioReal)$('recPrecio').value=precioReal.toFixed(2);
+ if(p.costo>0){$('recCosto').value=(+p.costo).toFixed(2);$('recCosto').dispatchEvent(new Event('input',{bubbles:true}));}
  n.disabled=true;$('recCat').disabled=true;$('recPrecio').disabled=true;
  document.querySelectorAll('div,small,p').forEach(el=>{
   if(!el.querySelector('input')&&el.textContent.includes('Venta sugerida'))el.style.display='none';
