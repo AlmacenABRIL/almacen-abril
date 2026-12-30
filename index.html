@@ -5399,7 +5399,7 @@ setInterval(()=>{
 },500);
 </script>
  <script>
-elegirRec=function(id){const p=productos.find(x=>x.id==id);if(!p)return;$('recNombre').value=p.nombre;$('recCosto').value=p.costo;$('recPrecio').value=p.precio;$('recCantidad').value='';const t=document.getElementById('recTotalPagado');if(t)t.value='';window._recId=id;window._recModificando=false;const s=document.getElementById('recSugerencias');if(s)s.innerHTML='';if(typeof recUI32==='function')recUI32();};
+elegirRec=function(id){const p=productos.find(x=>x.id==id);if(!p)return;$('recNombre').value=p.nombre;$('recCosto').value=p.costo;$('recPrecio').value=p.precio;$('recCantidad').value='';const t=document.getElementById('recTotalPagado');if(t)t.value='';window._recId=id;window._recModificando=false;const s=document.getElementById('recSugerencias');if(s)s.innerHTML='';if(typeof recUI32==='function')recUI32();};Object.keys(localStorage).filter(k=>k.toLowerCase().includes('recep')).forEach(k=>localStorage.removeItem(k));if(typeof recepcion!=='undefined')recepcion.length=0;if(typeof renderRecepcion==='function')renderRecepcion();['recBuscar','recNombre','recCosto','recPrecio','recCantidad','recTotalPagado'].forEach(i=>{const e=document.getElementById(i);if(e)e.value='';});
 </script>
 </body>
 </html>
