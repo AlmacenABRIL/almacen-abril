@@ -5403,5 +5403,43 @@ localStorage.removeItem('recItemsTmp');localStorage.removeItem('recProveedor');r
 elegirRec=function(id){const p=productos.find(x=>x.id==id);if(!p)return;window._recId=id;window._recModificando=false;$('recNombre').disabled=false;$('recCat').disabled=false;$('recPrecio').disabled=false;$('recNombre').value=p.nombre;$('recCat').value=p.categoria||'VARIOS';$('recCosto').value=(+p.costo).toFixed(2);$('recPrecio').value=(+(p.precio_venta||p.precio)).toFixed(2);$('recCantidad').value='';$('recOtra').value=0;const t=$('recTotalPagado');if(t)t.value='';$('recResultados').innerHTML='';$('recBuscar').value='';const a=$('recExistenteAviso');if(a)a.remove();if(typeof recUI32=='function')recUI32();$('recCantidad').focus();};
 calcRec4=function(){const cant=+$('recCantidad')?.value||0;const t=$('recTotalPagado');if(window._recId&&!window._recModificando){const costo=+$('recCosto').value||0;if(t)t.value=cant>0&&costo>0?(cant*costo).toFixed(2):'';}else if(t&&+t.value>0&&cant>0){$('recCosto').value=(+t.value/cant).toFixed(4);}const sug=$('recSugerencia');if(sug)sug.innerHTML='';if(typeof recUI32=='function')recUI32();};
 agregarRecepcion=function(e){e.preventDefault();const nombre=$('recNombre').value.trim();if(!nombre)return aviso('⚠️ Falta nombre','Pon el nombre del producto.');const cant=+$('recCantidad').value;if(!(cant>0))return aviso('⚠️ Falta cantidad','Pon la cantidad.');recItems.push({producto_id:window._recId,nombre,categoria:$('recCat').value,cantidad:cant,otra:+$('recOtra').value||0,costo:+$('recCosto').value,precio_venta:+$('recPrecio').value,codigo:$('recCodigo')?$('recCodigo').value.trim():''});window._recId=null;window._recModificando=false;['recNombre','recBuscar','recCantidad','recCosto','recPrecio','recTotalPagado','recCodigo'].forEach(i=>{const el=$(i);if(el)el.value='';});$('recOtra').value=0;const a=$('recExistenteAviso');if(a)a.remove();if(typeof recUI32=='function')recUI32();dibujarRec();$('recBuscar').focus();};</script>
+<script>
+(function () {
+  // Evita que el costo o monto total anterior se quede pegado al cambiar de producto
+  const camposReset = [
+    'input[placeholder*="Ej: 96.80"]',
+    'input[name*="total"]',
+    'input[id*="total"]'
+  ];
+
+  function limpiarCamposCompra() {
+    document.querySelectorAll('input').forEach((inp) => {
+      const texto = ((inp.placeholder || '') + ' ' + (inp.name || '') + ' ' + (inp.id || '')).toLowerCase();
+      if (texto.includes('96.80') || texto.includes('pagué') || texto.includes('costo')) {
+        if (!inp.closest('[data-item-row]')) {
+          inp.value = '';
+          inp.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+      }
+    });
+  }
+
+  document.addEventListener('change', (e) => {
+    const target = e.target;
+    if (!target) return;
+    const info = ((target.placeholder || '') + ' ' + (target.name || '') + ' ' + (target.id || '')).toLowerCase();
+    if (
+      target.tagName === 'SELECT' ||
+      info.includes('buscar') ||
+      info.includes('código') ||
+      info.includes('codigo') ||
+      info.includes('nombre')
+    ) {
+      limpiarCamposCompra();
+    }
+  }, true);
+})();
+</script>
 </body>
 </html>
+ 
