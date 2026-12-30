@@ -2642,8 +2642,7 @@ elegirRec=function(id){
 };
 const _agregarRecV71=agregarRecepcion;
 agregarRecepcion=function(e){
- if($('recTotalPagado')&&+$('recTotalPagado').value>0&&+$('recCantidad').value>0)
-  $('recCosto').value=(+$('recTotalPagado').value/+$('recCantidad').value).toFixed(4);
+if(window._recModificando&&$('recTotalPagado')&&+$('recTotalPagado').value>0&&+$('recCantidad').value>0)  $('recCosto').value=(+$('recTotalPagado').value/+$('recCantidad').value).toFixed(4);
  _agregarRecV71(e);
  /* limpiar TODO para que el siguiente no copie cantidad ni costo */
  $('recCantidad').value='';$('recOtra').value=0;
