@@ -4216,7 +4216,7 @@ if(p.costo>0)$('recCosto').value=(+p.costo).toFixed(2);
  });
  let a=$('recExistenteAviso');
  if(!a){a=document.createElement('div');a.id='recExistenteAviso';n.parentNode.insertBefore(a,n.previousSibling);}
- a.innerHTML='✅ <b>Producto existente seleccionado.</b> Precio de venta actual: <b>'+bs(precioReal)+'</b>. No se crea uno nuevo.';
+a.innerHTML='✅ <b>Producto existente seleccionado.</b> Precio de venta actual: <b>'+bs(precioReal)+'</b>. No se crea uno nuevo.';a.innerHTML+='<br>'+JSON.stringify(p);
 };
 document.addEventListener('input',e=>{
  if(e.target.id=='recBuscar'){
