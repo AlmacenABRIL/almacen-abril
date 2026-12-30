@@ -4284,7 +4284,7 @@ calcRec4=function(){
  recUI32();
 };
 const _elegirRecOrig32=elegirRec;
-elegirRec=function(id){_elegirRecOrig32(id);window._recId=id;window._recModificando=false;recUI32();calcRec4();};
+elegirRec=function(id){_elegirRecOrig32(id);window._recId=id;window._recModificando=false;const p=productos.find(x=>x.id==id);if(p&&p.costo>0)$('recCosto').value=(+p.costo).toFixed(2);recUI32();calcRec4();setTimeout(()=>{window._recId=id;window._recModificando=false;if(p&&p.costo>0)$('recCosto').value=(+p.costo).toFixed(2);recUI32();calcRec4();},150);};
 document.addEventListener('input',e=>{
  if(e.target.id=='recBuscar'){window._recModificando=false;setTimeout(recUI32,50);}
  if(e.target.id=='recCantidad'||e.target.id=='recCosto'||e.target.id=='recTotalPagado')calcRec4();
