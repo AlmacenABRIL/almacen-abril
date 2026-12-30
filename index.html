@@ -5399,4 +5399,7 @@ setInterval(()=>{
   });
 },500);
 </script>
+ <script>
+(function(){let ult='';setInterval(()=>{const n=($('recNombre')?.value||'').trim();if(!n||n===ult)return;ult=n;const p=(typeof productos!=='undefined'?productos:[]).find(x=>x.nombre===n||x.nombre.startsWith(n));if(!p||!(p.costo>0))return;window._recId=p.id;window._recModificando=false;setTimeout(()=>{$('recCosto').value=(+p.costo).toFixed(2);if(typeof recUI32==='function')recUI32();if(typeof calcRec4==='function')calcRec4();},300);},200);})();
+</script>
  </body></html>
