@@ -4284,7 +4284,7 @@ calcRec4=function(){
  recUI32();
 };
 const _elegirRecOrig32=elegirRec;
-elegirRec=function(id){window._recModificando=false;_elegirRecOrig32(id);recUI32();calcRec4();};
+elegirRec=function(id){window._recId=id;window._recModificando=false;_elegirRecOrig32(id);recUI32();calcRec4();};
 document.addEventListener('input',e=>{
  if(e.target.id=='recBuscar'){window._recModificando=false;setTimeout(recUI32,50);}
  if(e.target.id=='recCantidad'||e.target.id=='recCosto'||e.target.id=='recTotalPagado')calcRec4();
