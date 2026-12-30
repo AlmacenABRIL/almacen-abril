@@ -645,7 +645,7 @@ function dibujarRecBuscar(){
 }
 function elegirRec(id){
  const p=productos.find(x=>x.id==id);window._recId=id;
- $('recNombre').value=p.nombre;$('recCosto').value=p.costo;$('recPrecio').value=p.precio;
+$('recNombre').value=p.nombre;$('recCosto').value=p.costo;$('recPrecio').value=p.precio;$('recCantidad').value='';const _t=document.getElementById('recTotalPagado');if(_t)_t.value='';window._recModificando=false;setTimeout(()=>{window._recModificando=false;$('recCosto').value=p.costo;},400);
  $('recCat').value=p.categoria||'VARIOS';$('recResultados').innerHTML='';
 }
 function agregarRecepcion(e){
