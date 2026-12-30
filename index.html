@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Almacén ABRIL v4</title>
+<title>Almacén ABRIL · Recepción V10</title>
  <link rel="icon" href="ICONO.jpg">
 <link rel="apple-touch-icon" href="ICONO.jpg">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -25,30 +25,7 @@ nav button{flex:1;min-width:130px}
 #login input{width:100%;margin:8px 0}#login button{width:100%}
 main{padding:14px}.grid{display:grid;grid-template-columns:1fr 340px;gap:14px}
 @media(max-width:800px){.grid{grid-template-columns:1fr}}
-.card{background:#14141f;border:1px solid #26263c;border-radius:16px;padding:14px;<script>
-/* v7.6: costo fijo donde sea que este + alerta venta<costo */
-setInterval(()=>{
- document.querySelectorAll('input').forEach(inp=>{
-  const antes=(inp.previousSibling&&inp.previousSibling.textContent)||'';
-  const lab=inp.previousElementSibling?inp.previousElementSibling.textContent:'';
-  if(antes.includes('Costo por unidad')||lab.includes('Costo por unidad')){
-   if(!inp.dataset.costoFijo&&+inp.value>0)inp.dataset.costoFijo=inp.value;
-   if(inp.dataset.costoFijo)inp.value=inp.dataset.costoFijo;
-   inp.readOnly=true;inp.style.opacity='.55';
-  }
-  if(antes.includes('(editable)')&&!inp.dataset.alerta){
-   inp.dataset.alerta=1;
-   inp.addEventListener('change',()=>{
-    const card=inp.closest('.card')||document;
-    const costoInp=[...card.querySelectorAll('input')].find(x=>x.dataset.costoFijo);
-    const costo=costoInp?+costoInp.dataset.costoFijo:0;
-    if(costo&&+inp.value>0&&+inp.value<costo)
-     aviso('⚠️ PRECIO MENOR QUE EL COSTO','Vas a vender a Bs '+inp.value+' algo que te costó Bs '+costo+'. Pierdes plata en cada unidad.');
-   });
-  }
- });
-},300);
-</script>margin-bottom:14px}
+.card{background:#14141f;border:1px solid #26263c;border-radius:16px;padding:14px;margin-bottom:14px}
 .menuPrincipal{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
 .menuPrincipal button{height:110px;font-size:24px}
 #productos{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;margin-top:10px}
@@ -69,6 +46,20 @@ table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px so
 .kpi{background:#1c1c2b;border:1px solid #33334a;border-radius:12px;padding:16px}.kpi b{font-size:24px;display:block;color:#ffb300}
 form input,form select{margin:4px}video{width:100%;border-radius:12px}
 label{font-weight:700}
+</style><style>
+#recPanel{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+#recPanel>div{min-width:0}
+#recPanel form input,#recPanel form select{max-width:100%;box-sizing:border-box}
+#recLista .rec-line-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
+#recLista .rec-line-fields label,#recLista .rec-pago-campos label{display:block;min-width:0;font-size:14px;font-weight:700}
+#recLista .rec-line-fields input,#recLista .rec-pago-campos input{display:block;width:100%;box-sizing:border-box;margin-top:5px}
+.rec-pago-mixto{margin:12px 0;padding:12px;border:1px solid #33334a;border-radius:12px}
+.rec-auto-saldo{display:flex;align-items:center;gap:9px;margin-bottom:12px;font-weight:800}
+.rec-auto-saldo input{width:auto;min-height:0}
+.rec-pago-campos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#recPagoError{margin-top:8px;color:#ffd54f;font-weight:800}
+@media(max-width:800px){#recPanel{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:450px){#recLista .rec-line-fields{grid-template-columns:1fr 1fr}#recLista .rec-line-fields label:last-child{grid-column:1/-1}}
 </style></head><body>
 <div id="login"><h2>Almacén ABRIL</h2>
 <input id="email" type="email" placeholder="Tu correo">
@@ -618,99 +609,292 @@ async function importarExcel(input){
  aviso('✓ IMPORTADO',subidos+' productos subidos, stock en 0 en las 2 tiendas.',()=>cargar());
 }
 
-/* ===== RECEPCIONAR ===== */
+/* ===== RECEPCIÓN ESTABLE V10: única lógica de selección, cálculo y guardado ===== */
+let _recRes=[],_recSel=-1,_recPago='efectivo';
+let recCtx='',recProveedorActual='',recMixto={ef:0,qr:0,auto:true,ancla:'ef'},recFallo=null,recGuardando=false;
+let recCostoBase=null,recPrecioManual=false;
+function claveRec(){return 'abrilRecV10:'+String(usuario?.id||'sin-sesion')+':'+tienda();}
+function guardarBorradorRec(){
+ if(!recCtx||recCtx!==claveRec())return;
+ if($('proveedor'))recProveedorActual=$('proveedor').value;
+ try{localStorage.setItem(recCtx,JSON.stringify({items:recItems,proveedor:recProveedorActual,pago:_recPago,mixto:recMixto,fallo:recFallo}));}
+ catch(e){console.warn('No se pudo respaldar el borrador local',e);}
+}
+function cargarBorradorRec(){
+ const k=claveRec();if(recCtx===k)return;
+ recCtx=k;recItems=[];recProveedorActual='';_recPago='efectivo';recMixto={ef:0,qr:0,auto:true,ancla:'ef'};recFallo=null;
+ try{const d=JSON.parse(localStorage.getItem(k)||'null');if(d){
+  recItems=Array.isArray(d.items)?d.items:[];recProveedorActual=d.proveedor||'';
+  _recPago=['efectivo','qr','ambos','debiendo'].includes(d.pago)?d.pago:'efectivo';
+  recMixto={ef:0,qr:0,auto:true,ancla:'ef',...(d.mixto||{})};recFallo=d.fallo||null;
+ }}catch(e){console.warn(e);}
+}
+function recuperarRecAnterior(){
+ if(recItems.length)return aviso('Recepción pendiente','Primero termina la recepción abierta.');
+ try{
+ const items=JSON.parse(localStorage.getItem('recItemsTmp')||'[]');
+ if(!items.length)return;
+ if(!confirm('Este borrador antiguo no identifica al trabajador ni la tienda. ¿Confirmas que corresponde a esta tienda? Revisa todos sus precios antes de registrar.'))return;
+ recItems=items.map(i=>({...i}));$('proveedor').value=localStorage.getItem('recProveedor')||'';
+ guardarBorradorRec();localStorage.removeItem('recItemsTmp');localStorage.removeItem('recProveedor');$('recAntigua')?.remove();dibujarRec();
+ }catch(e){aviso('No se pudo leer el borrador','No se ha borrado el archivo local.');}
+}
 function vistaRecepcionar(){
+ cargarBorradorRec();
  $('vista').innerHTML=`<div class="card"><h3>Recepcionar productos - Tienda ${tienda()}</h3>
- <label>Proveedor</label><input id="proveedor" placeholder="Ej: PIL" style="width:100%">
- <form onsubmit="agregarRecepcion(event)">
- <label>Buscar producto existente</label>
- <input id="recBuscar" placeholder="Escribe el nombre..." oninput="dibujarRecBuscar()" style="width:100%">
- <div id="recResultados"></div>
- <label>Nombre (si es nuevo, escríbelo aquí)</label><input id="recNombre">
- <label>Categoría</label><select id="recCat">${[...new Set(productos.map(p=>p.categoria||'VARIOS'))].map(c=>`<option>${esc(c)}</option>`).join('')}</select>
- <label>Cantidad</label><input id="recCantidad" type="number" step="any" required>
- <label>De esa cantidad, cuántas van a la otra tienda</label><input id="recOtra" type="number" step="any" value="0">
- <label>Costo por unidad Bs</label><input id="recCosto" type="number" step="any" required>
- <label>Precio de venta Bs</label><input id="recPrecio" type="number" step="any" required>
- <button class="azul">+ Agregar a la recepción</button></form>
- <div id="recLista"></div></div>`;
- window._recId=null;dibujarRec();
+ <button type="button" class="rosa" onclick="guardarBorradorRec();ir('vender')">🛒 IR A VENTAS (la recepción queda guardada)</button>
+ <label>Proveedor</label><input id="proveedor" placeholder="Ej: PIL" style="width:100%" oninput="guardarBorradorRec()">
+ <div id="recAntigua"></div>
+ <div id="recPanel">
+ <div><h3>🔎 Buscar y agregar</h3><form onsubmit="agregarRecepcion(event)">
+ <label>Código de barras (escanea o escribe y Enter)</label><input id="recCodigo" placeholder="Código de barras" autocomplete="off">
+ <label>Buscar producto existente</label><input id="recBuscar" placeholder="Escribe el nombre..." autocomplete="off">
+ <div id="recResultados"></div><div id="recExistenteAviso"></div>
+ <label>Nombre (si es nuevo, escríbelo aquí)</label><input id="recNombre" required>
+ <label>Categoría</label><select id="recCat">${[...new Set(['VARIOS',...productos.map(p=>p.categoria||'VARIOS')])].map(c=>`<option>${esc(c)}</option>`).join('')}</select>
+ <label>Cantidad</label><input id="recCantidad" type="number" min="0" step="any" required>
+ <input id="recOtra" type="hidden" value="0">
+ <label id="recLabelTotal">Cuánto pagué en total por este producto Bs</label><input id="recTotalPagado" type="number" min="0" step="any" placeholder="Ej: 96.80">
+ <button id="recBtnModificar" type="button" class="gris" style="display:none">✏️ Modificar total</button>
+ <label>Costo por unidad Bs</label><input id="recCosto" type="number" step="any" readonly style="opacity:.65">
+ <div id="recSugerencia" style="margin:8px 0;color:#ffd54f"></div>
+ <label>Precio de venta Bs</label><input id="recPrecio" type="number" min="0" step="any" required>
+ <button class="azul" type="submit">+ Agregar a la recepción</button></form></div>
+ <div><h3>🧾 Lo que vas registrando</h3><div id="recLista"></div></div></div></div>`;
+ $('proveedor').value=recProveedorActual;
+ try{if(!recItems.length&&JSON.parse(localStorage.getItem('recItemsTmp')||'[]').length)
+  $('recAntigua').innerHTML='<button class="morado" onclick="recuperarRecAnterior()">Revisar borrador de la versión anterior</button>';}catch(e){}
+ limpiarRecFormulario();
+ $('recBuscar').addEventListener('input',()=>{const q=$('recBuscar').value;limpiarRecFormulario({buscar:q});dibujarRecBuscar();});
+ $('recBuscar').addEventListener('keydown',e=>{
+  if(!['ArrowDown','ArrowUp','Enter'].includes(e.key))return;
+  e.preventDefault();
+  if(e.key==='Enter'){if(_recRes.length)elegirRec(_recRes[Math.max(0,_recSel)].id);return;}
+  _recSel=Math.max(0,Math.min(_recRes.length-1,_recSel+(e.key==='ArrowDown'?1:-1)));dibujarRecBuscar();
+ });
+ $('recCodigo').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();buscarCodigoRec();}});
+ $('recCantidad').addEventListener('input',calcRec4);
+ $('recTotalPagado').addEventListener('input',calcRec4);
+ $('recPrecio').addEventListener('input',()=>{recPrecioManual=true;mostrarSugerenciaRec();});
+ $('recBtnModificar').onclick=()=>{
+  if(!window._recId)return;
+  if(window._recModificando){
+   const c=Number($('recCosto').value);
+   if(!$('recCosto').value||!Number.isFinite(c)||c<0)return aviso('Total inválido','Ingresa cantidad y total válidos.');
+   recCostoBase=c;window._recModificando=false;
+  }else window._recModificando=true;
+  recUI32();calcRec4();if(window._recModificando)$('recTotalPagado').focus();
+ };
+ dibujarRec();
+}
+function limpiarRecFormulario({buscar='',codigo=''}={}){
+ if(!$('recNombre'))return;
+ window._recId=null;window._recModificando=false;recCostoBase=null;recPrecioManual=false;_recRes=[];_recSel=-1;
+ for(const id of ['recNombre','recCantidad','recCosto','recPrecio','recTotalPagado'])$(id).value='';
+ $('recBuscar').value=buscar;$('recCodigo').value=codigo;$('recCat').value='VARIOS';$('recOtra').value=0;
+ $('recResultados').innerHTML='';$('recExistenteAviso').textContent='';$('recSugerencia').textContent='';
+ recUI32();
 }
 function dibujarRecBuscar(){
- const q=$('recBuscar').value.toLowerCase();
- if(q.length<2){$('recResultados').innerHTML='';return;}
- $('recResultados').innerHTML=productos.filter(p=>p.nombre.toLowerCase().includes(q)).slice(0,8)
- .map(p=>`<div class="item"><span>${esc(p.nombre)}<br><small>${esc(p.categoria||'')}</small></span>
- <button type="button" class="verde" onclick="elegirRec(${p.id})">Elegir</button></div>`).join('');
+ const q=$('recBuscar').value.trim().toLowerCase();
+ _recRes=q.length<2?[]:productos.filter(p=>String(p.nombre).toLowerCase().includes(q)).slice(0,8);
+ $('recResultados').innerHTML=_recRes.map((p,n)=>`<div class="item" style="${n===_recSel?'outline:3px solid #ffb300':''}"><span>${esc(p.nombre)}<br><small>${esc(p.categoria||'')}</small></span><button type="button" class="verde" onclick="elegirRec(_recRes[${n}].id)">Elegir</button></div>`).join('');
 }
 function elegirRec(id){
- const p=productos.find(x=>x.id==id);window._recId=id;
-$('recNombre').value=p.nombre;$('recCosto').value=p.costo;$('recPrecio').value=p.precio;$('recCantidad').value='';const _t=document.getElementById('recTotalPagado');if(_t)_t.value='';window._recModificando=false;setTimeout(()=>{window._recModificando=false;$('recCosto').value=p.costo;},400);
- $('recCat').value=p.categoria||'VARIOS';$('recResultados').innerHTML='';
+ const p=productos.find(x=>String(x.id)===String(id));if(!p)return;
+ limpiarRecFormulario();window._recId=p.id;recCostoBase=p.costo===null||p.costo===''?null:Number(p.costo);
+ if(!Number.isFinite(recCostoBase)||recCostoBase<0){recCostoBase=null;window._recModificando=true;}
+ $('recNombre').value=p.nombre;$('recCat').value=p.categoria||'VARIOS';
+ $('recPrecio').value=p.precio??p.precio_venta??'';recPrecioManual=true;
+ $('recExistenteAviso').textContent='✓ Producto existente seleccionado';
+ recUI32();calcRec4();$('recCantidad').focus();
+}
+function buscarCodigoRec(){
+ const codigo=$('recCodigo').value.trim();if(!codigo)return;
+ const extra=codigosExtra.find(x=>String(x.codigo)===codigo);
+ const p=productos.find(x=>String(x.codigo??'')===codigo)|| (extra&&productos.find(x=>String(x.id)===String(extra.producto_id)));
+ if(p){elegirRec(p.id);$('recCodigo').value=codigo;return;}
+ limpiarRecFormulario({codigo});$('recNombre').focus();
+ $('recExistenteAviso').textContent='Código nuevo: escribe el nombre del producto.';
+}
+function recUI32(){
+ if(!$('recCosto'))return;
+ const existente=window._recId!==null&&window._recId!==undefined;
+ $('recTotalPagado').readOnly=existente&&!window._recModificando;
+ $('recLabelTotal').textContent=existente&&!window._recModificando?'Total a pagar (calculado solo) Bs':'Cuánto pagué en total por este producto Bs';
+ $('recBtnModificar').style.display=existente?'':'none';
+ $('recBtnModificar').textContent=window._recModificando?'✅ Correcto, dejar ese total':'✏️ Modificar total';
+}
+function calcRec4(){
+ if(!$('recCosto'))return;
+ const cant=Number($('recCantidad').value),t=$('recTotalPagado'),existente=window._recId!==null&&window._recId!==undefined;
+ if(existente&&!window._recModificando){
+  $('recCosto').value=recCostoBase!==null?recCostoBase:'';
+  t.value=cant>0&&recCostoBase!==null?(cant*recCostoBase).toFixed(2):'';
+ }else{
+  const total=Number(t.value);
+  $('recCosto').value=cant>0&&t.value!==''&&Number.isFinite(total)&&total>=0?Number((total/cant).toPrecision(15)):'';
+ }
+ if(!existente&&!recPrecioManual&&$('recCosto').value!=='')$('recPrecio').value=Math.max(0.5,Math.round(Number($('recCosto').value)*1.20*2)/2);
+ mostrarSugerenciaRec();
+}
+function mostrarSugerenciaRec(){
+ const raw=$('recCosto').value,c=Number(raw),p=Number($('recPrecio').value);
+ $('recSugerencia').textContent=raw===''?'':'Costo: '+bs(c)+' / unidad · Sugerido 18–20%: '+bs(c*1.18)+' a '+bs(c*1.20)+($('recPrecio').value!==''&&p<c?' · ⚠️ Venta menor al costo':'');
+}
+function aplicarDocena(){
+ const t=Number($('docTotal')?.value),c=Number($('docCant')?.value);
+ if(!Number.isFinite(t)||t<0||!Number.isFinite(c)||c<=0)return aviso('Faltan datos','Pon el total pagado y unidades válidas.');
+ window._recModificando=true;$('recCantidad').value=c;$('recTotalPagado').value=t;recUI32();calcRec4();
+}
+function validarItemRec(i){
+ return typeof i.nombre==='string'&&i.nombre.trim()&&Number.isFinite(+i.cantidad)&&+i.cantidad>0&&Number.isFinite(+i.costo)&&+i.costo>=0&&Number.isFinite(+i.precio_venta)&&+i.precio_venta>0&&Number.isFinite(+(i.otra||0))&&+(i.otra||0)>=0&&+(i.otra||0)<=+i.cantidad;
 }
 function agregarRecepcion(e){
- e.preventDefault();
- const nombre=$('recNombre').value.trim();
- if(!nombre)return aviso('⚠️ Falta nombre','Pon el nombre del producto.');
- recItems.push({producto_id:window._recId,nombre,categoria:$('recCat').value,
-  cantidad:+$('recCantidad').value,otra:+$('recOtra').value||0,costo:+$('recCosto').value,precio_venta:+$('recPrecio').value});
- window._recId=null;$('recNombre').value='';$('recBuscar').value='';dibujarRec();
+ e.preventDefault();if(recGuardando||recFallo)return aviso('Recepción bloqueada','Revisa primero la operación pendiente.');
+ calcRec4();
+ const nombre=$('recNombre').value.trim(), id=window._recId;
+ const item={producto_id:id,nombre,categoria:$('recCat').value,cantidad:Number($('recCantidad').value),otra:0,costo:Number($('recCosto').value),precio_venta:Number($('recPrecio').value),codigo:id==null?$('recCodigo').value.trim():''};
+ if($('recCosto').value===''||$('recPrecio').value===''||!validarItemRec(item))return aviso('Datos incompletos','Revisa nombre, cantidad, total y precio de venta.');
+ const duplicado=productos.find(p=>String(p.nombre).trim().toLowerCase()===nombre.toLowerCase()&&String(p.id)!==String(id));
+ if(duplicado)return aviso('Producto ya existente','Búscalo y selecciónalo en la lista para no crear duplicados.');
+ if(item.codigo&&(productos.some(p=>String(p.codigo??'')===item.codigo)||codigosExtra.some(c=>String(c.codigo)===item.codigo)||recItems.some(i=>i.codigo===item.codigo)))return aviso('Código repetido','Selecciona el producto al que corresponde este código.');
+ if(id==null&&recItems.some(i=>i.producto_id==null&&i.nombre.trim().toLowerCase()===nombre.toLowerCase()))return aviso('Nombre repetido','Edita el producto nuevo que ya agregaste a la recepción.');
+ recItems.push(item);limpiarRecFormulario();dibujarRec();$('recBuscar').focus();
+}
+function editarRec(n,campo,valor){
+ if(recGuardando||recFallo||!recItems[n])return;
+ const i=recItems[n],v=valor.trim()===''?NaN:Number(valor);
+ if(!['cantidad','otra','costo','precio_venta'].includes(campo)||!validarItemRec({...i,[campo]:v})){dibujarRec();return aviso('Valor inválido','Revisa cantidad y precio. No se modificó el producto.');}
+ i[campo]=v;dibujarRec();
+}
+function quitarRec(n){if(!recGuardando&&!recFallo){recItems.splice(n,1);dibujarRec();}}
+function totalRec(){return Math.round((recItems.reduce((a,i)=>a+Number(i.cantidad)*Number(i.costo),0)+Number.EPSILON)*100)/100;}
+function setRecPago(m){if(recGuardando||recFallo)return;_recPago=m;dibujarRec();}
+function pagosRec(){
+ const total=totalRec();
+ return {efectivo:_recPago==='efectivo'?total:_recPago==='ambos'?Number(recMixto.ef):0,qr:_recPago==='qr'?total:_recPago==='ambos'?Number(recMixto.qr):0};
+}
+function validarAmbos(origen='total'){
+ if(!$('recEfVis'))return;
+ const ef=$('recEfVis'),qr=$('recQrVis'),auto=$('recAutoSaldo');
+ recMixto={ef:ef.value,qr:qr.value,auto:auto.checked,ancla:origen==='ef'||origen==='qr'?origen:(recMixto.ancla||'ef')};
+ if(recMixto.auto){
+  const base=recMixto.ancla==='qr'?qr:ef,otro=recMixto.ancla==='qr'?ef:qr;
+  const monto=Number(base.value);
+  if(Number.isFinite(monto)&&monto>=0){
+   otro.value=Math.max(0,Math.round((totalRec()-monto)*100)/100).toFixed(2);
+   recMixto.ef=ef.value;recMixto.qr=qr.value;
+  }
+ }
+ const {efectivo,qr:qrMonto}=pagosRec(),deuda=totalRec()-efectivo-qrMonto;
+ $('recPagoError').textContent=efectivo<0||qrMonto<0?'⚠️ No se admiten pagos negativos':deuda < -0.009?'⚠️ Pagas de más: '+bs(-deuda):deuda>0.009?'Queda debiendo: '+bs(deuda):'✓ Pagado completo';
+ guardarBorradorRec();
 }
 function dibujarRec(){
  if(!$('recLista'))return;
- const total=recItems.reduce((a,i)=>a+i.cantidad*i.costo,0);
- $('recLista').innerHTML=recItems.map((i,n)=>`<div class="item">
- <span>${esc(i.nombre)} x ${i.cantidad}<br>Costo ${bs(i.costo)} - Venta ${bs(i.precio_venta)}</span>
- <b>${bs(i.cantidad*i.costo)}</b>
- <button class="rojo" onclick="recItems.splice(${n},1);dibujarRec()">Quitar</button></div>`).join('')
- +(recItems.length?`<div class="total">Total a pagar: ${bs(total)}</div>
- <p><b>¿Cómo se paga?</b></p>
- <label>Efectivo Bs</label><input id="recEfectivo" type="number" step="any" value="${total/2}">
- <label>QR Bs</label><input id="recQR" type="number" step="any" value="${total/2}">
- <p><small>Lo que falte queda debiendo al proveedor. Si es todo debiendo, pon 0 y 0.</small></p>
- <button class="verde" onclick="revisarRecepcion()">REVISAR Y CONFIRMAR RECEPCIÓN →</button>`:'');
+ guardarBorradorRec();const total=totalRec(),bloqueo=recFallo||recGuardando?'disabled':'';
+ $('recLista').innerHTML=(recFallo?`<div class="card" style="border:2px solid red"><b>⚠️ Operación pendiente de verificar</b><p>${esc(recFallo.mensaje||'No repitas esta recepción. Revisa con el administrador.')}</p><p>ID de recepción: ${esc(recFallo.id||'por verificar')}</p></div>`:'')
+ +recItems.map((i,n)=>`<div class="card"><b>${esc(i.nombre)}</b> <span style="float:right"><b>${bs(i.cantidad*i.costo)}</b></span><br>
+ <div class="rec-line-fields"><label>Cantidad<input type="number" step="any" min="0" value="${i.cantidad}" onchange="editarRec(${n},'cantidad',this.value)" ${bloqueo}></label>
+ <label>Costo por unidad Bs<input type="number" step="any" value="${i.costo}" readonly style="opacity:.65"></label>
+ <label>Precio de venta Bs<input type="number" step="any" min="0" value="${i.precio_venta}" onchange="editarRec(${n},'precio_venta',this.value)" ${bloqueo}></label></div>
+ <small>Sugerido 18–20%: ${bs(i.costo*1.18)} a ${bs(i.costo*1.20)}${i.precio_venta<i.costo?' · ⚠️ Venta menor al costo':''}</small><br>
+ <button class="rojo" onclick="quitarRec(${n})" ${bloqueo}>Quitar</button></div>`).join('')
+ +(recItems.length?`<div class="total">Total a pagar: ${bs(total)}</div><p><b>¿Cómo se paga?</b></p>
+ <div style="display:flex;gap:8px;flex-wrap:wrap">${[['efectivo','💵 EFECTIVO'],['qr','📱 QR'],['ambos','EFECTIVO + QR'],['debiendo','DEBIENDO']].map(([m,l])=>`<button class="${_recPago===m?'verde':'gris'}" onclick="setRecPago('${m}')" ${bloqueo}>${l}</button>`).join('')}</div>
+ ${_recPago==='ambos'?`<div class="rec-pago-mixto"><label class="rec-auto-saldo"><input type="checkbox" id="recAutoSaldo" onchange="validarAmbos('auto')" ${bloqueo}> Completar saldo automáticamente</label><div class="rec-pago-campos"><label>Efectivo Bs<input id="recEfVis" type="number" min="0" step="0.01" oninput="validarAmbos('ef')" ${bloqueo}></label><label>QR Bs<input id="recQrVis" type="number" min="0" step="0.01" oninput="validarAmbos('qr')" ${bloqueo}></label></div><small>Desmarca la opción si quedará una parte debiendo.</small><div id="recPagoError" aria-live="polite"></div></div>`:''}
+ <button class="verde" onclick="revisarRecepcion()" ${bloqueo}>REVISAR Y CONFIRMAR RECEPCIÓN →</button>`:'');
+ if($('recEfVis')){$('recEfVis').value=recMixto.ef;$('recQrVis').value=recMixto.qr;$('recAutoSaldo').checked=recMixto.auto!==false;validarAmbos('total');}
 }
 function revisarRecepcion(){
- const proveedor=$('proveedor').value.trim();
- if(!proveedor)return aviso('⚠️ Falta proveedor','Pon de quién es la mercadería.');
- const total=recItems.reduce((a,i)=>a+i.cantidad*i.costo,0);
- const efectivo=+$('recEfectivo').value||0,qr=+$('recQR').value||0;
- $('modal').innerHTML=`<div class="modal"><div><h2>Revisa la recepción</h2>
- <p>Proveedor: <b>${esc(proveedor)}</b> · Tienda ${tienda()}</p>
- ${recItems.map(i=>`<div class="item"><span>${esc(i.nombre)} x ${i.cantidad}${i.otra?' ('+i.otra+' a la otra tienda)':''}</span><b>${bs(i.cantidad*i.costo)}</b></div>`).join('')}
- <div class="total">Total: ${bs(total)}</div>
- <p>Efectivo ${bs(efectivo)} · QR ${bs(qr)} · Debiendo ${bs(Math.max(0,total-efectivo-qr))}</p>
- <button class="verde" id="recOk">✓ CONFIRMAR RECEPCIÓN</button>
- <button class="gris" onclick="cerrarModal()">← VOLVER A EDITAR</button></div></div>`;
- $('recOk').onclick=()=>{$('recOk').disabled=true;cerrarModal();confirmarRecepcion(proveedor,efectivo,qr);};
+ if(recGuardando||recFallo)return;
+ const proveedor=$('proveedor').value.trim(),{efectivo,qr}=pagosRec(),total=totalRec();
+ if(!proveedor)return aviso('Falta proveedor','Pon de quién es la mercadería.');
+ if(!recItems.length||!recItems.every(validarItemRec))return aviso('Recepción inválida','Revisa los productos y cantidades.');
+ if(![efectivo,qr].every(v=>Number.isFinite(v)&&v>=0)||efectivo+qr>total+0.009)return aviso('Pago inválido','Corrige los montos de pago.');
+ const lista=recItems.map(i=>({...i})),sucursal=tienda();
+ $('modal').innerHTML=`<div class="modal"><div><h2>Revisa la recepción</h2><p>Proveedor: <b>${esc(proveedor)}</b> · Tienda ${sucursal}</p>
+ ${lista.map(i=>`<div class="item"><span>${esc(i.nombre)} x ${i.cantidad}<br>Costo ${bs(i.costo)} · Venta ${bs(i.precio_venta)}</span><b>${bs(i.cantidad*i.costo)}</b></div>`).join('')}
+ <div class="total">Total: ${bs(total)}</div><p>Efectivo ${bs(efectivo)} · QR ${bs(qr)} · <b>Debiendo ${bs(Math.max(0,total-efectivo-qr))}</b></p>
+ <button class="verde" id="recOk">✓ CONFIRMAR RECEPCIÓN</button><button class="gris" onclick="cerrarModal()">← VOLVER A EDITAR</button></div></div>`;
+ $('recOk').onclick=()=>{if(sucursal!==tienda()||JSON.stringify(lista)!==JSON.stringify(recItems))return aviso('Recepción cambió','Revisa los datos nuevamente.');$('recOk').disabled=true;cerrarModal();confirmarRecepcion(proveedor,efectivo,qr);};
 }
-async function confirmarRecepcion(proveedor,efectivo,qr){
- const total=recItems.reduce((a,i)=>a+i.cantidad*i.costo,0);
- const pagado=Math.min(total,efectivo+qr);
- const metodo=pagado==0?'credito':(efectivo>0&&qr>0?'mixto':efectivo>0?'efectivo':'qr');
- const {data:rec,error}=await sb.from('recepciones').insert({tienda_id:tienda(),usuario_id:usuario.id,proveedor,total,pagado,metodo_pago:metodo}).select().single();
- if(error)return aviso('⚠️ Error',error.message);
- for(const i of recItems){
-  let pid=i.producto_id;
-  if(!pid){
-   const p=await crearProducto(i.nombre,i.categoria,i.costo,i.precio_venta,null);
-   if(!p)return; pid=p.id;
-  }else{
-   const p=productos.find(x=>x.id==pid);
-   await sb.from('productos').update({precio:i.precio_venta,costo:i.costo}).eq('id',pid);
-   if(p&&(p.precio!=i.precio_venta||p.costo!=i.costo))
-    await sb.from('cambios_precio').insert({producto_id:pid,usuario_id:usuario.id,tienda_id:tienda(),precio_anterior:p.precio,precio_nuevo:i.precio_venta,costo_anterior:p.costo,costo_nuevo:i.costo});
+async function consultaRec(q,paso){
+ const r=await q;if(r.error)throw new Error(paso+': '+r.error.message);return r.data;
+}
+async function actualizarStockRec(sucursal,pid,delta){
+ if(!delta)return;
+ const st=await consultaRec(sb.from('stock').select('*').eq('tienda_id',sucursal).eq('producto_id',pid).maybeSingle(),'Consultar stock');
+ if(!st){await consultaRec(sb.from('stock').insert({tienda_id:sucursal,producto_id:pid,cantidad:delta}),'Crear stock');return;}
+ const rows=await consultaRec(sb.from('stock').update({cantidad:Number(st.cantidad)+delta}).eq('tienda_id',sucursal).eq('producto_id',pid).eq('cantidad',st.cantidad).select('producto_id'),'Actualizar stock');
+ if(!rows||rows.length!==1)throw new Error('El stock cambió durante el guardado. No repitas la recepción; verifica el inventario.');
+}
+async function confirmarRecepcion(proveedor,efectivo,qr,forzar=false){
+ if(recGuardando||recFallo)return;
+ const lista=recItems.map(i=>({...i,cantidad:+i.cantidad,costo:+i.costo,precio_venta:+i.precio_venta,otra:+(i.otra||0)})),sucursal=tienda(),uid=usuario?.id,total=totalRec();
+ if(!uid||!proveedor||!lista.length||!lista.every(validarItemRec)||![efectivo,qr].every(v=>Number.isFinite(v)&&v>=0)||efectivo+qr>total+0.009)return aviso('Recepción inválida','Revisa los datos antes de guardar.');
+ recGuardando=true;
+ const o=document.createElement('div');o.id='guardandoRecV10';o.textContent='⏳ GUARDANDO RECEPCIÓN... NO TOQUES NADA';
+ o.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.85);color:#fff;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:bold;z-index:99999;text-align:center';document.body.appendChild(o);
+ let iniciada=false,rec=null;
+ try{
+  const catalogo=new Map();
+  for(const i of lista){
+   if(i.producto_id!=null){
+    const p=await consultaRec(sb.from('productos').select('*').eq('id',i.producto_id).single(),'Verificar '+i.nombre);
+    catalogo.set(String(i.producto_id),p);
+   }
+   const duplicado=productos.find(p=>String(p.nombre).trim().toLowerCase()===i.nombre.trim().toLowerCase()&&String(p.id)!==String(i.producto_id));
+   if(duplicado)throw new Error('Nombre repetido: '+i.nombre+'. Selecciona el producto existente.');
   }
-  await sb.from('recepcion_items').insert({recepcion_id:rec.id,producto_id:pid,nombre:i.nombre,cantidad:i.cantidad,costo:i.costo,precio_venta:i.precio_venta});
-  const {data:st}=await sb.from('stock').select('*').eq('tienda_id',tienda()).eq('producto_id',pid).maybeSingle();
-  await sb.from('stock').upsert({tienda_id:tienda(),producto_id:pid,cantidad:(+st?.cantidad||0)+i.cantidad-(i.otra||0)});
-  if(i.otra){const ot=tienda()==1?2:1;const {data:so}=await sb.from('stock').select('*').eq('tienda_id',ot).eq('producto_id',pid).maybeSingle();
-   await sb.from('stock').upsert({tienda_id:ot,producto_id:pid,cantidad:(+so?.cantidad||0)+i.otra});}
- }
- if(efectivo>0)await sb.from('caja_mov').insert({tienda_id:tienda(),usuario_id:usuario.id,tipo:'egreso',concepto:'Recepción '+proveedor,monto:efectivo,metodo_pago:'efectivo'});
- if(qr>0)await sb.from('caja_mov').insert({tienda_id:tienda(),usuario_id:usuario.id,tipo:'egreso',concepto:'Recepción '+proveedor,monto:qr,metodo_pago:'qr'});
- recItems=[];
- aviso('✓ RECEPCIÓN REGISTRADA',proveedor+' '+bs(total)+' · Debiendo '+bs(total-pagado),()=>cargar());
+  if(!forzar){
+   const huella=a=>a.map(i=>String(i.nombre).trim().toLowerCase()+'|'+Number(i.cantidad)+'|'+Number(i.costo).toFixed(4)).sort().join(';');
+   const anteriores=await consultaRec(sb.from('recepciones').select('*').eq('tienda_id',sucursal).eq('proveedor',proveedor).eq('total',total).order('created_at',{ascending:false}).limit(5),'Verificar duplicados');
+   for(const r of anteriores||[]){
+    const its=await consultaRec(sb.from('recepcion_items').select('*').eq('recepcion_id',r.id),'Verificar detalle de compras');
+    if(huella(its||[])===huella(lista)){
+     $('modal').innerHTML='<div class="modal"><div><h3>⚠️ Compra posiblemente duplicada</h3><p>Hay otra recepción de '+esc(proveedor)+' por '+bs(total)+'. Confirma solamente si es otra entrega.</p><button class="gris" onclick="cerrarModal()">Cancelar</button><button class="rojo" id="recOtraEntrega">Sí, es otra entrega</button></div></div>';
+     $('recOtraEntrega').onclick=()=>{if(sucursal!==tienda()||JSON.stringify(lista)!==JSON.stringify(recItems.map(i=>({...i,cantidad:+i.cantidad,costo:+i.costo,precio_venta:+i.precio_venta,otra:+(i.otra||0)}))))return aviso('Cambio de datos','Vuelve a revisar.');cerrarModal();confirmarRecepcion(proveedor,efectivo,qr,true);};
+     return;
+    }
+   }
+  }
+  // Se marca antes de la primera escritura. Si se pierde la conexión o se cierra el navegador,
+  // se conserva un borrador bloqueado para impedir reintentos automáticos/duplicados.
+  iniciada=true;recFallo={id:null,mensaje:'Guardado iniciado. Si se interrumpió, verifica la compra antes de repetirla.'};guardarBorradorRec();
+  const pagado=Math.min(total,Math.round((efectivo+qr)*100)/100),metodo=pagado===0?'credito':efectivo>0&&qr>0?'mixto':efectivo>0?'efectivo':'qr';
+  rec=await consultaRec(sb.from('recepciones').insert({tienda_id:sucursal,usuario_id:uid,proveedor,total,pagado,metodo_pago:metodo}).select().single(),'Crear recepción');
+  recFallo.id=rec.id;guardarBorradorRec();
+  for(const i of lista){
+   let pid=i.producto_id;
+   if(pid==null){
+    const p=await consultaRec(sb.from('productos').insert({nombre:i.nombre,categoria:i.categoria||'VARIOS',costo:i.costo,precio:i.precio_venta,codigo:i.codigo||null}).select().single(),'Crear '+i.nombre);
+    pid=p.id;catalogo.set(String(pid),p);productos.push(p);
+    await consultaRec(sb.from('stock').insert([{tienda_id:1,producto_id:pid,cantidad:0},{tienda_id:2,producto_id:pid,cantidad:0}]),'Crear stock inicial');
+   }else{
+    const p=catalogo.get(String(pid));
+    const cambio=Number(p.costo)!==i.costo||Number(p.precio)!==i.precio_venta;
+    if(cambio||p.nombre!==i.nombre){
+     const rows=await consultaRec(sb.from('productos').update({nombre:i.nombre,precio:i.precio_venta,costo:i.costo}).eq('id',pid).select('id'),'Actualizar '+i.nombre);
+     if(rows?.length!==1)throw new Error('No se pudo actualizar '+i.nombre);
+     if(cambio)await consultaRec(sb.from('cambios_precio').insert({producto_id:pid,usuario_id:uid,tienda_id:sucursal,precio_anterior:p.precio,precio_nuevo:i.precio_venta,costo_anterior:p.costo,costo_nuevo:i.costo}),'Registrar cambio de precio');
+     Object.assign(p,{nombre:i.nombre,precio:i.precio_venta,costo:i.costo});
+    }
+   }
+   await consultaRec(sb.from('recepcion_items').insert({recepcion_id:rec.id,producto_id:pid,nombre:i.nombre,cantidad:i.cantidad,costo:i.costo,precio_venta:i.precio_venta}),'Registrar detalle '+i.nombre);
+   await actualizarStockRec(sucursal,pid,i.cantidad-i.otra);
+   if(i.otra)await actualizarStockRec(sucursal===1?2:1,pid,i.otra);
+  }
+  for(const [metodo_pago,monto] of [['efectivo',efectivo],['qr',qr]])if(monto>0)await consultaRec(sb.from('caja_mov').insert({tienda_id:sucursal,usuario_id:uid,tipo:'egreso',concepto:'Recepción '+proveedor,monto,metodo_pago}),'Registrar egreso '+metodo_pago);
+  recItems=[];recFallo=null;recProveedorActual='';_recPago='efectivo';recMixto={ef:0,qr:0,auto:true,ancla:'ef'};
+  if($('proveedor'))$('proveedor').value='';guardarBorradorRec();
+  if($('recLista')){limpiarRecFormulario();dibujarRec();}
+  aviso('✓ RECEPCIÓN REGISTRADA',proveedor+' '+bs(total)+' · Debiendo '+bs(total-pagado),()=>cargar());
+ }catch(e){
+  if(iniciada){recFallo={id:rec?.id||recFallo?.id||null,mensaje:'Guardado interrumpido: '+e.message+'. Puede haber registros parciales. No repitas esta compra; revisa el ID en Supabase.'};guardarBorradorRec();dibujarRec();}
+  aviso('⚠️ No se completó la recepción',iniciada?recFallo.mensaje:e.message);
+ }finally{recGuardando=false;o.remove();if($('recLista'))dibujarRec();}
 }
 
 /* ===== FIADOS con detalle, anulación y baja de cliente ===== */
@@ -1064,7 +1248,7 @@ function escuchar(){
  const ch=sb.channel('cambios');
  ['ventas','stock','productos','recepciones','caja_mov','pagos_fiado','envases_mov','clientes','autorizaciones']
  .forEach(t=>ch.on('postgres_changes',{event:'*',schema:'public',table:t},()=>{
-  if(!$('modal').innerHTML)cargar();}));
+  if(tab!=='recepcionar'&&!$('modal').innerHTML)cargar();}));
  ch.subscribe();
 }
 </script><script>
@@ -1414,14 +1598,8 @@ vistaRecepcionar=function(){_vistaRecOrig();
  <label>Total pagado Bs</label><input id="docTotal" type="number" step="any">
  <label>Unidades que te dejan</label><input id="docCant" type="number" step="any">
  <button class="azul" onclick="aplicarDocena()">Calcular costo por unidad</button>
- <h3>Descuento del proveedor (del total)</h3>
- <label>Cuánto cobraron en la factura Bs</label><input id="recCobrado" type="number" step="any">
- <p><small>El sistema compara con cuánto debería ser. La diferencia queda como descuento a favor, sin tocar precios de compra.</small></p>`;
+ <p><small>Para un descuento real, ajusta el total de la recepción antes de confirmar.</small></p>`;
  $('vista').prepend(div);};
-function aplicarDocena(){const t=+$('docTotal').value,c=+$('docCant').value;
- if(!t||!c)return aviso('⚠️ Faltan datos','Pon total pagado y unidades que te dejan.');
- $('recCantidad').value=c;$('recCosto').value=(t/c).toFixed(2);
- aviso('✓ COSTO CALCULADO',bs(t)+' / '+c+' = '+bs(t/c)+' por unidad. Ya quedó puesto en el formulario.');}
 async function leerFactura(input){const f=input.files[0];if(!f)return;
  $('facturaResultado').innerHTML='<p>Leyendo factura, espera...</p>';
  try{const r=await Tesseract.recognize(f,'spa');
@@ -1440,18 +1618,6 @@ async function confirmarPrecioFactura(id,nuevo){const p=productos.find(x=>x.id==
  await sb.from('productos').update({costo:nuevo}).eq('id',id);
  await sb.from('cambios_precio').insert({producto_id:id,usuario_id:usuario.id,tienda_id:tienda(),precio_anterior:p.precio,precio_nuevo:p.precio,costo_anterior:p.costo,costo_nuevo:nuevo});
  p.costo=nuevo;aviso('✓ PRECIO ACTUALIZADO',p.nombre+' ahora cuesta '+bs(nuevo));}
-const _revisarRecOrig=revisarRecepcion;
-revisarRecepcion=function(){const cobrado=+$('recCobrado')?.value||0;
- const deberia=recItems.reduce((a,i)=>a+i.cantidad*i.costo,0);
- window._descProveedor=cobrado>0?Math.max(0,deberia-cobrado):0;
- _revisarRecOrig();
- if(window._descProveedor>0){const d=document.querySelector('#modal .modal > div');
-  if(d)d.insertAdjacentHTML('beforeend',`<p><b>Debería ser ${bs(deberia)}, cobraron ${bs(cobrado)}<br>
-  <span style="color:#00e676">Descuento a favor: ${bs(window._descProveedor)}</span></b></p>`);}};
-const _confirmarRecOrig=confirmarRecepcion;
-confirmarRecepcion=async function(proveedor,efectivo,qr){await _confirmarRecOrig(proveedor,efectivo,qr);
- if(window._descProveedor>0){await sb.from('caja_mov').insert({tienda_id:tienda(),usuario_id:usuario.id,tipo:'ingreso',concepto:'Descuento proveedor '+proveedor,monto:window._descProveedor});
-  window._descProveedor=0;}};
 </script>
  <script>
 /* ===== PARCHE v6.2: sin botones de categoría, solo buscador ===== */
@@ -1594,11 +1760,13 @@ leerFactura=async function(input){const f=input.files[0];if(!f)return;
   $('facturaResultado').innerHTML=html+(n?'':'<p>⚠️ No leyó líneas cantidad x precio. Mira abajo lo que leyó.</p>');
  }catch(e){$('facturaResultado').innerHTML='<p>⚠️ No se pudo leer: '+esc(e.message)+'</p>';}};
 function agregarFacturaSel(n){
+ if(recFallo||recGuardando)return aviso('Recepción bloqueada','Verifica primero la operación pendiente.');
  const nombre=$('facProd'+n).value.trim();
  const p=productos.find(x=>x.nombre==nombre);
  if(!p)return aviso('⚠️ Elegí el producto','Ese nombre no está en el sistema. Escribilo y elegí de la lista.');
  const paq=+$('facCant'+n).value||0,porPaq=+$('facUnid'+n).value||1,precioPaq=+$('facPrec'+n).value||0;
  const cant=paq*porPaq,costoUnit=precioPaq/porPaq;
+ if(!validarItemRec({nombre:p.nombre,cantidad:cant,costo:costoUnit,precio_venta:p.precio,otra:0}))return aviso('Datos inválidos','Revisa cantidad y precios.');
  const alias=JSON.parse(localStorage.getItem('aliasFactura')||'{}');
  alias[norm($('facNombre'+n).value)]=p.nombre;localStorage.setItem('aliasFactura',JSON.stringify(alias));
  const un=JSON.parse(localStorage.getItem('unidadesPaquete')||'{}');
@@ -1657,31 +1825,13 @@ leerFactura=async function(input){const f=input.files[0];if(!f)return;
  }catch(e){$('facturaResultado').innerHTML='<p>⚠️ No se pudo leer: '+esc(e.message)+'</p>';}};
 
 /* Editar cantidad, otra tienda, costo y precio en la lista */
-function editarRec(n,campo,valor){recItems[n][campo]=parseFloat(valor)||0;dibujarRec();}
-dibujarRec=function(){
- if(!$('recLista'))return;
- const efAntes=$('recEfectivo')?.value,qrAntes=$('recQR')?.value;
- const total=recItems.reduce((a,i)=>a+i.cantidad*i.costo,0);
- $('recLista').innerHTML=recItems.map((i,n)=>`<div class="card">
- <b>${esc(i.nombre)}</b> <span style="float:right"><b>${bs(i.cantidad*i.costo)}</b></span><br>
- <label>Cantidad</label><input type="number" step="any" value="${i.cantidad}" onchange="editarRec(${n},'cantidad',this.value)">
- <label>Van a la otra tienda</label><input type="number" step="any" value="${i.otra||0}" onchange="editarRec(${n},'otra',this.value)">
- <label>Costo por unidad Bs</label><input type="number" step="any" value="${i.costo}" onchange="editarRec(${n},'costo',this.value)">
- <label>Precio de venta Bs</label><input type="number" step="any" value="${i.precio_venta}" onchange="editarRec(${n},'precio_venta',this.value)">
- <button class="rojo" onclick="recItems.splice(${n},1);dibujarRec()">Quitar</button></div>`).join('')
- +(recItems.length?`<div class="total">Total a pagar: ${bs(total)}</div>
- <p><b>¿Cómo se paga?</b></p>
- <label>Efectivo Bs</label><input id="recEfectivo" type="number" step="any" value="${efAntes!==undefined&&efAntes!==''?efAntes:total/2}">
- <label>QR Bs</label><input id="recQR" type="number" step="any" value="${qrAntes!==undefined&&qrAntes!==''?qrAntes:total/2}">
- <p><small>Lo que falte queda debiendo al proveedor. Si es todo debiendo, pon 0 y 0.</small></p>
- <button class="verde" onclick="revisarRecepcion()">REVISAR Y CONFIRMAR RECEPCIÓN →</button>`:'');
-};
 </script>
  <script>
 /* ===== PARCHE v6.12+v6.13: boton AGREGADO + pago en 0 por defecto ===== */
 const _agregarFacturaSelOrig=agregarFacturaSel;
 agregarFacturaSel=function(n){
- _agregarFacturaSelOrig(n);
+ const antes=recItems.length;_agregarFacturaSelOrig(n);
+ if(recItems.length===antes)return;
  const btn=document.querySelector(`button[onclick="agregarFacturaSel(${n})"]`);
  if(btn){btn.textContent='✓ AGREGADO';btn.disabled=true;btn.className='gris';}
 };
@@ -1691,24 +1841,6 @@ document.addEventListener('change',e=>{
  const btn=document.querySelector(`button[onclick="agregarFacturaSel(${m[1]})"]`);
  if(btn&&btn.disabled){btn.textContent='+ Agregar a recepción';btn.disabled=false;btn.className='verde';}
 });
-dibujarRec=function(){
- if(!$('recLista'))return;
- const efAntes=$('recEfectivo')?.value,qrAntes=$('recQR')?.value;
- const total=recItems.reduce((a,i)=>a+i.cantidad*i.costo,0);
- $('recLista').innerHTML=recItems.map((i,n)=>`<div class="card">
- <b>${esc(i.nombre)}</b> <span style="float:right"><b>${bs(i.cantidad*i.costo)}</b></span><br>
- <label>Cantidad</label><input type="number" step="any" value="${i.cantidad}" onchange="editarRec(${n},'cantidad',this.value)">
- <label>Van a la otra tienda</label><input type="number" step="any" value="${i.otra||0}" onchange="editarRec(${n},'otra',this.value)">
- <label>Costo por unidad Bs</label><input type="number" step="any" value="${i.costo}" onchange="editarRec(${n},'costo',this.value)">
- <label>Precio de venta Bs</label><input type="number" step="any" value="${i.precio_venta}" onchange="editarRec(${n},'precio_venta',this.value)">
- <button class="rojo" onclick="recItems.splice(${n},1);dibujarRec()">Quitar</button></div>`).join('')
- +(recItems.length?`<div class="total">Total a pagar: ${bs(total)}</div>
- <p><b>¿Cómo se pagó? Marca de dónde salió la plata</b></p>
- <label>Efectivo Bs</label><input id="recEfectivo" type="number" step="any" value="${efAntes!==undefined&&efAntes!==''?efAntes:0}">
- <label>QR Bs</label><input id="recQR" type="number" step="any" value="${qrAntes!==undefined&&qrAntes!==''?qrAntes:0}">
- <p><small>Si no marcas nada, queda todo debiendo al proveedor.</small></p>
- <button class="verde" onclick="revisarRecepcion()">REVISAR Y CONFIRMAR RECEPCIÓN →</button>`:'');
-};
 </script>
  <script>
 /* ===== PARCHE v6.16: factura Embol, columnas Cajas/Botellas ===== */
@@ -2056,19 +2188,16 @@ agregarFacturaSel=function(n){
  $('barrasNuevo'+n).focus();
 };
 crearProductoIA=function(n,costoUnid){
- const nombre=$('facProd'+n)?.value.trim();
- const venta=+($('ventaNuevo'+n)?.value||0);
- const barras=($('barrasNuevo'+n)?.value||'').trim();
- const err=$('errorNuevo'+n);
- if(!venta){err.innerHTML='<p style="color:red">⚠️ Pon el precio de venta</p>';$('ventaNuevo'+n).focus();return;}
- if(barras&&productos.some(p=>[p.codigo_barras,p.codigoBarras,p.barras,p.codigo].map(String).includes(barras))){
-  err.innerHTML='<p style="color:red">⚠️ Ese código de barras ya lo tiene otro producto</p>';return;}
- productos.push({id:Date.now(),nombre,stock:0,costo:costoUnid,precio_venta:venta,precio:venta,
-  codigo_barras:barras,codigoBarras:barras,barras,codigo:barras});
- localStorage.setItem('productos',JSON.stringify(productos));
- if(typeof guardarDatos=='function')guardarDatos();
- $('formNuevo'+n).remove();
- _agregarFacturaSelOrig2(n);
+ if(recFallo||recGuardando)return aviso('Recepción bloqueada','Verifica primero la operación pendiente.');
+ const nombre=$('facProd'+n)?.value.trim(),venta=Number($('ventaNuevo'+n)?.value),barras=($('barrasNuevo'+n)?.value||'').trim();
+ const cantidad=Number($('facCant'+n)?.value)*Number($('facUnid'+n)?.value);
+ const item={producto_id:null,nombre,categoria:'VARIOS',cantidad,otra:0,costo:Number(costoUnid),precio_venta:venta,codigo:barras};
+ if(!validarItemRec(item))return aviso('Datos inválidos','Revisa la cantidad y el precio de venta.');
+ if(productos.some(p=>String(p.nombre).toLowerCase()===nombre.toLowerCase())||recItems.some(i=>i.producto_id==null&&i.nombre.toLowerCase()===nombre.toLowerCase()))return aviso('Producto repetido','Selecciona el producto existente.');
+ if(barras&&(productos.some(p=>String(p.codigo||'')===barras)||codigosExtra.some(c=>String(c.codigo)===barras)||recItems.some(i=>i.codigo===barras)))return aviso('Código repetido','Ese código ya corresponde a otro producto.');
+ recItems.push(item);$('formNuevo'+n)?.remove();
+ const btn=document.querySelector(`button[onclick="agregarFacturaSel(${n})"]`);if(btn){btn.disabled=true;btn.textContent='✓ AGREGADO';}
+ dibujarRec();aviso('✓ AGREGADO',nombre+' será creado únicamente al confirmar la recepción.');
 };
 </script>
  <script>
@@ -2216,31 +2345,6 @@ abrirFormBarras=function(n){
 </script>
  <script>
 /* ===== candado anti-duplicado + informe de compras ===== */
-const _confirmarRecepcionOrig=confirmarRecepcion;
-let _forzarRec=false,_recPendiente=null;
-confirmarRecepcion=async function(proveedor,efectivo,qr){
- if(_forzarRec){_forzarRec=false;return _confirmarRecepcionOrig(proveedor,efectivo,qr);}
- const total=recItems.reduce((a,i)=>a+i.cantidad*i.costo,0);
- const huella=recItems.map(i=>norm(i.nombre)+'|'+i.cantidad+'|'+(+i.costo).toFixed(2)).sort().join(';');
- const {data:recs}=await sb.from('recepciones').select('*')
-  .eq('tienda_id',tienda()).eq('proveedor',proveedor).eq('total',total)
-  .order('created_at',{ascending:false}).limit(5);
- for(const r of (recs||[])){
-  const {data:its}=await sb.from('recepcion_items').select('*').eq('recepcion_id',r.id);
-  const h2=(its||[]).map(i=>norm(i.nombre)+'|'+i.cantidad+'|'+(+i.costo).toFixed(2)).sort().join(';');
-  if(h2===huella){
-   _recPendiente=[proveedor,efectivo,qr];
-   abrirModal(`<h3>⚠️ ESTA FACTURA YA LA METISTE</h3>
-   <p>Proveedor: <b>${esc(proveedor)}</b><br>Total: <b>${bs(total)}</b><br>
-   Ya está registrada el ${new Date(r.created_at).toLocaleString()}</p>
-   <p>Si la metes otra vez, el stock se duplica.</p>
-   <button class="verde" onclick="cerrarModal()">NO, CANCELAR</button>
-   <button class="rojo" onclick="_forzarRec=true;cerrarModal();confirmarRecepcion(..._recPendiente)">SÍ, ES OTRA ENTREGA IGUAL</button>`);
-   return;
-  }
- }
- return _confirmarRecepcionOrig(proveedor,efectivo,qr);
-};
 vistaCompras=async function(){
  abrirModal('<h3>🧾 Compras / Recepciones</h3><p>Cargando...</p>');
  const {data:recs,error}=await sb.from('recepciones').select('*')
@@ -2462,6 +2566,7 @@ window.marcarPagado=async function(id,total){
   <script>
 /* ===== PARCHE: ajustar total real de la recepción ===== */
 window.ajustarTotalReal=function(){
+  if(recGuardando||recFallo)return aviso('Recepción bloqueada','Verifica primero la operación pendiente.');
   const real=parseFloat(document.getElementById('totalRealRec').value);
   if(!real || real<=0){ alert('Pon el total real, ej: 10'); return; }
   if(!recItems || !recItems.length){ alert('Primero agrega el producto a la recepción'); return; }
@@ -2488,45 +2593,7 @@ setInterval(()=>{
   btn.parentNode.insertBefore(d,btn);
 },400);
 </script>
- <script>
-/* ===== AVISO de ingreso repetido v2 ===== */
-let _avisoDuplicadoOk='';
-document.addEventListener('click',function(e){
-  const btn=e.target.closest('button');
-  if(!btn) return;
-  if(!(btn.textContent||'').toLowerCase().includes('revisar y confirmar')) return;
-  try{
-    if(!recItems || !recItems.length) return;
-    const total=recItems.reduce((s,x)=>s+(+x.cantidad||0)*(+x.costo||0),0);
-    const huella=total.toFixed(2)+'|'+recItems.map(x=>x.nombre+'x'+x.cantidad).sort().join(',');
-    if(_avisoDuplicadoOk===huella) return;
-    // Juntar todas las compras posibles: variable global + localStorage
-    let todas=[];
-    [window.compras,window.historialCompras,window.comprasHoy,window.registros].forEach(a=>{ if(Array.isArray(a)) todas=todas.concat(a); });
-    for(let i=0;i<localStorage.length;i++){
-      try{
-        const data=JSON.parse(localStorage.getItem(localStorage.key(i)));
-        if(Array.isArray(data)) todas=todas.concat(data);
-        else if(data && Array.isArray(data.compras)) todas=todas.concat(data.compras);
-      }catch(_){}
-    }
-    let repetida=false;
-    for(const c of todas){
-      if(!c || typeof c!=='object') continue;
-      const s=JSON.stringify(c);
-      const totC=Number(c.total||c.monto||c.total_factura||c.importe||0);
-      const mismoProducto=recItems.every(x=>s.toLowerCase().includes(String(x.nombre).toLowerCase()));
-      const mismoTotal=Math.abs(totC-total)<0.01;
-      if(mismoProducto && mismoTotal) repetida=true;
-    }
-    if(repetida){
-      const seguir=confirm('⚠️ OJO: Ya metiste esta misma compra\nBs '+total.toFixed(2)+'\n'+recItems.map(x=>x.nombre+' x'+x.cantidad).join('\n')+'\n\n¿Seguro que es otra compra y no la misma repetida?');
-      if(!seguir){ e.stopPropagation(); e.preventDefault(); return; }
-      _avisoDuplicadoOk=huella;
-    }
-  }catch(err){ console.log('aviso duplicado',err); }
-},true);
-</script>
+ 
  <script>
 window.abrirModal=function(html){
   document.getElementById('modal').innerHTML=
@@ -2557,66 +2624,13 @@ window.abrirModal=function(html){
 </style>
  <script>
 /* ===== v7.0 PARTE 1: flechas, ir a ventas, pago, JSON flexible ===== */
-let _recRes=[],_recSel=-1,_recPago='efectivo';
-dibujarRecBuscar=function(){
- const q=$('recBuscar').value.toLowerCase();
- if(q.length<2){$('recResultados').innerHTML='';_recRes=[];return;}
- _recRes=productos.filter(p=>p.nombre.toLowerCase().includes(q)).slice(0,8);
- if(_recSel>=_recRes.length)_recSel=_recRes.length-1;
- $('recResultados').innerHTML=_recRes.map((p,n)=>`<div class="item" style="${n==_recSel?'outline:3px solid #ffb300;background:#2a2a3d':''}"><span>${esc(p.nombre)}<br><small>${esc(p.categoria||'')}</small></span><button type="button" class="verde" onclick="elegirRec(${p.id})">Elegir</button></div>`).join('');
-};
-document.addEventListener('keydown',e=>{
- if(document.activeElement?.id!='recBuscar'||!_recRes.length)return;
- if(e.key=='ArrowDown'){e.preventDefault();_recSel=Math.min(_recSel+1,_recRes.length-1);dibujarRecBuscar();}
- if(e.key=='ArrowUp'){e.preventDefault();_recSel=Math.max(_recSel-1,0);dibujarRecBuscar();}
- if(e.key=='Enter'&&_recSel>=0){e.preventDefault();elegirRec(_recRes[_recSel].id);_recSel=-1;_recRes=[];$('recCantidad')?.focus();}
-});
 setInterval(()=>{
- if($('proveedor')&&!$('btnIrVentas')){
-  const b=document.createElement('button');b.id='btnIrVentas';b.className='rosa';b.textContent='🛒 IR A VENTAS (la recepción queda guardada)';
-  b.onclick=()=>{localStorage.setItem('recProveedor',$('proveedor').value);localStorage.setItem('recItemsTmp',JSON.stringify(recItems));ir('vender');};
-  $('proveedor').parentNode.insertBefore(b,$('proveedor'));
-  if(!$('proveedor').value)$('proveedor').value=localStorage.getItem('recProveedor')||'';
-  if(!recItems.length){try{recItems=JSON.parse(localStorage.getItem('recItemsTmp')||'[]');if(recItems.length)dibujarRec();}catch(e){}}
- }
- if(tab=='vender'&&recItems.length&&$('vista')&&!$('btnVolverRec')){
+ if(tab==='vender'&&recItems.length&&recCtx===claveRec()&&$('vista')&&!$('btnVolverRec')){
   const b=document.createElement('button');b.id='btnVolverRec';b.className='morado';
   b.textContent='↩ VOLVER A RECEPCIÓN ('+recItems.length+' productos esperando)';
   b.onclick=()=>ir('recepcionar');$('vista').prepend(b);
  }
 },700);
-function setRecPago(m){_recPago=m;dibujarRec();}
-dibujarRec=function(){
- if(!$('recLista'))return;
- const total=recItems.reduce((a,i)=>a+i.cantidad*i.costo,0);
- const ef=_recPago=='efectivo'?total:0,qr=_recPago=='qr'?total:0;
- $('recLista').innerHTML=recItems.map((i,n)=>`<div class="item"><span>${esc(i.nombre)} x ${i.cantidad}<br>Costo ${bs(i.costo)} - Venta ${bs(i.precio_venta)}</span><b>${bs(i.cantidad*i.costo)}</b><button class="rojo" onclick="recItems.splice(${n},1);dibujarRec()">Quitar</button></div>`).join('')
- +(recItems.length?`<div class="total">Total a pagar: ${bs(total)}</div><p><b>¿Cómo se paga?</b></p>
- <div style="display:flex;gap:8px;flex-wrap:wrap">
- <button class="${_recPago=='efectivo'?'verde':'gris'}" onclick="setRecPago('efectivo')">💵 EFECTIVO</button>
- <button class="${_recPago=='qr'?'verde':'gris'}" onclick="setRecPago('qr')">📱 QR</button>
- <button class="${_recPago=='ambos'?'verde':'gris'}" onclick="setRecPago('ambos')">EFECTIVO + QR</button>
- <button class="${_recPago=='debiendo'?'verde':'gris'}" onclick="setRecPago('debiendo')">DEBIENDO</button></div>
- ${_recPago=='ambos'?`<label>Efectivo Bs</label><input id="recEfVis" type="number" step="any" oninput="validarAmbos(${total})">
- <label>QR Bs</label><input id="recQrVis" type="number" step="any" oninput="validarAmbos(${total})">
- <div id="recPagoError" style="color:#ff5252;font-weight:800"></div>`:''}
- <input type="hidden" id="recEfectivo" value="${ef}"><input type="hidden" id="recQR" value="${qr}">
- <button class="verde" onclick="revisarRecepcion()">REVISAR Y CONFIRMAR RECEPCIÓN →</button>`:'');
-};
-function validarAmbos(total){
- const ef=+$('recEfVis').value||0,qr=+$('recQrVis').value||0;
- $('recEfectivo').value=ef;$('recQR').value=qr;
- $('recPagoError').textContent=Math.abs(ef+qr-total)>0.01?('⚠️ Suma '+bs(ef+qr)+' y la factura es '+bs(total)+'. Revisa.'):'' ;
-}
-const _revisarRecV7=revisarRecepcion;
-revisarRecepcion=function(){
- if(_recPago=='ambos'){
-  const total=recItems.reduce((a,i)=>a+i.cantidad*i.costo,0);
-  const suma=(+$('recEfectivo').value||0)+(+$('recQR').value||0);
-  if(Math.abs(suma-total)>0.01)return aviso('⚠️ NO SUMA','Efectivo + QR = '+bs(suma)+' pero la factura es '+bs(total)+'. Corrige antes de guardar.');
- }
- _revisarRecV7();
-};
 const _impIAV7=importarJSONIA;
 importarJSONIA=function(){
  try{
@@ -2631,73 +2645,7 @@ importarJSONIA=function(){
  _impIAV7();
 };
 </script>
- <script>
-/* ===== v7.1 PARTE 2: recepcion en 2 bloques + cuanto pague en total ===== */
-const _elegirRecV71=elegirRec;
-elegirRec=function(id){
- _elegirRecV71(id);
- $('recCantidad').value='';$('recOtra').value=0;
- if($('recTotalPagado'))$('recTotalPagado').value='';
- calcRec4();$('recCantidad').focus();
-};
-const _agregarRecV71=agregarRecepcion;
-agregarRecepcion=function(e){
-if(window._recModificando&&$('recTotalPagado')&&+$('recTotalPagado').value>0&&+$('recCantidad').value>0)  $('recCosto').value=(+$('recTotalPagado').value/+$('recCantidad').value).toFixed(4);
- _agregarRecV71(e);
- /* limpiar TODO para que el siguiente no copie cantidad ni costo */
- $('recCantidad').value='';$('recOtra').value=0;
- $('recCosto').value='';$('recPrecio').value='';
- if($('recTotalPagado'))$('recTotalPagado').value='';
- if($('recSugerencia'))$('recSugerencia').innerHTML='';
- $('recBuscar').focus();
-};
-function calcRec4(){
- const cant=+$('recCantidad')?.value||0;
- const tot=+$('recTotalPagado')?.value||0;
-if(window._recModificando&&tot>0&&cant>0)$('recCosto').value=(tot/cant).toFixed(4);
- const costo=+$('recCosto')?.value||0;
- if(!$('recSugerencia'))return;
- if(costo<=0){$('recSugerencia').innerHTML='';return;}
- const p18=costo*1.18,p20=costo*1.20;
- const sug=Math.round(p20*2)/2;
- $('recPrecio').value=sug;
- $('recSugerencia').innerHTML='Costo por unidad: <b>Bs '+costo.toFixed(2)+'</b><br>'+
-  'Venta sugerida 18%: Bs '+p18.toFixed(2)+' · 20%: Bs '+p20.toFixed(2)+
-  '<br>Te puse <b>Bs '+sug.toFixed(2)+'</b>, lo puedes cambiar.';
-}
-setInterval(()=>{
- if(!$('proveedor')||!$('recCantidad')||$('recTotalPagado'))return;
- /* campo nuevo: cuanto pague en total */
- const lab=document.createElement('label');
- lab.textContent='Cuánto pagué en total por este producto Bs';
- const inp=document.createElement('input');
- inp.id='recTotalPagado';inp.type='number';inp.step='any';
- inp.placeholder='Ej: 96.80';
- inp.oninput=calcRec4;
- $('recCantidad').oninput=calcRec4;
- $('recCosto').oninput=calcRec4;
- const sug=document.createElement('div');
- sug.id='recSugerencia';
- sug.style.cssText='background:#1b2a1b;border:1px solid #2e7d32;border-radius:10px;padding:10px;margin:8px 0';
- const ref=$('recOtra');
- ref.parentNode.insertBefore(lab,ref.nextSibling);
- lab.after(inp);inp.after(sug);
- /* correccion 5: dos bloques */
- const card=$('proveedor').closest('.card');
- const form=card.querySelector('form');
- const lista=$('recLista');
- const grid=document.createElement('div');
- grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;align-items:start';
- const izq=document.createElement('div');
- const der=document.createElement('div');
- der.innerHTML='<h3>🧾 Lo que vas registrando</h3>';
- izq.innerHTML='<h3>🔎 Buscar y agregar</h3>';
- card.appendChild(grid);
- grid.appendChild(izq);grid.appendChild(der);
- izq.appendChild(form);der.appendChild(lista);
- dibujarRec();
-},600);
-</script>
+ 
  <script>
 /* ===== v7.2 PARTE 3: nuevas 1 a 6 + foto ===== */
 
@@ -2710,57 +2658,6 @@ const _vistaComprasV72=vistaCompras;
 vistaCompras=function(dias){
  return _vistaComprasV72(dias===undefined?1:dias);
 };
-
-/* 3. Lista de recepcion con precio de venta EDITABLE (tambien JSON/foto) */
-dibujarRec=function(){
- if(!$('recLista'))return;
- const total=recItems.reduce((a,i)=>a+i.cantidad*i.costo,0);
- const ef=_recPago=='efectivo'?total:0,qr=_recPago=='qr'?total:0;
- $('recLista').innerHTML=recItems.map((i,n)=>`<div class="card">
- <b>${esc(i.nombre)}</b> <span style="float:right"><b>${bs(i.cantidad*i.costo)}</b></span><br>
- <label>Cantidad</label><input type="number" step="any" value="${i.cantidad}" onchange="editarRec(${n},'cantidad',this.value)">
- <label>Van a la otra tienda</label><input type="number" step="any" value="${i.otra||0}" onchange="editarRec(${n},'otra',this.value)">
- <label>Costo por unidad Bs</label><input type="number" step="any" value="${(+i.costo).toFixed(4)}" onchange="editarRec(${n},'costo',this.value)">
- <label>Precio de venta Bs (editable)</label><input type="number" step="any" value="${i.precio_venta}" onchange="editarRec(${n},'precio_venta',this.value)">
- <small>Sugerido 18-20%: ${bs(i.costo*1.18)} a ${bs(i.costo*1.20)}</small><br>
- <button class="rojo" onclick="recItems.splice(${n},1);dibujarRec()">Quitar</button></div>`).join('')
- +(recItems.length?`<div class="total">Total a pagar: ${bs(total)}</div><p><b>¿Cómo se paga?</b></p>
- <div style="display:flex;gap:8px;flex-wrap:wrap">
- <button class="${_recPago=='efectivo'?'verde':'gris'}" onclick="setRecPago('efectivo')">💵 EFECTIVO</button>
- <button class="${_recPago=='qr'?'verde':'gris'}" onclick="setRecPago('qr')">📱 QR</button>
- <button class="${_recPago=='ambos'?'verde':'gris'}" onclick="setRecPago('ambos')">EFECTIVO + QR</button>
- <button class="${_recPago=='debiendo'?'verde':'gris'}" onclick="setRecPago('debiendo')">DEBIENDO</button></div>
- ${_recPago=='ambos'?`<label>Efectivo Bs</label><input id="recEfVis" type="number" step="any" oninput="validarAmbos(${total})">
- <label>QR Bs</label><input id="recQrVis" type="number" step="any" oninput="validarAmbos(${total})">
- <div id="recPagoError" style="color:#ff5252;font-weight:800"></div>`:''}
- <input type="hidden" id="recEfectivo" value="${ef}"><input type="hidden" id="recQR" value="${qr}">
- <button class="verde" onclick="revisarRecepcion()">REVISAR Y CONFIRMAR RECEPCIÓN →</button>`:'');
-};
-
-/* 1 + 4 + 6 recepcion: bloqueo inmediato y borrar pendiente al confirmar */
-let _confirmandoRecV72=false;
-const _confirmarRecV72=confirmarRecepcion;
-confirmarRecepcion=async function(proveedor,efectivo,qr){
- if(_confirmandoRecV72)return;
- _confirmandoRecV72=true;
- const o=document.createElement('div');o.id='guardandoRecV72';
- o.textContent='⏳ GUARDANDO RECEPCIÓN... NO TOQUES NADA';
- o.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.78);color:#fff;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:bold;z-index:99999;text-align:center;padding:20px';
- document.body.appendChild(o);
- try{
-  await _confirmarRecV72(proveedor,efectivo,qr);
-  if(!recItems.length){
-   localStorage.removeItem('recItemsTmp');
-   localStorage.removeItem('recProveedor');
-   document.getElementById('btnVolverRec')?.remove();
-  }
- }finally{
-  o.remove();_confirmandoRecV72=false;
- }
-};
-setInterval(()=>{
- if(!recItems.length)document.getElementById('btnVolverRec')?.remove();
-},500);
 
 /* 5. Dueno: precio solo para esta venta, no cambia el producto */
 function ponerPrecioEstaVenta(id,v){
@@ -3776,7 +3673,7 @@ setInterval(()=>{
  b.onclick=()=>hacerRespaldoReal();
 },600);
 </script>
- <script>
+ <script type="text/plain" data-legacy-disabled="syntax-error">
 /* v7.4.6 Excel segun informe: ventas o compras */
 function _esInformeCompras(){
  const titulos=[...document.querySelectorAll('h1,h2,h3,div')]
@@ -3869,7 +3766,7 @@ setInterval(()=>{
  });
 },600);
 </script>
- <script>
+ <script type="text/plain" data-legacy-disabled="syntax-error">
 /* v7.4.7 Excel empleados + filtros trabajador/periodo */
 function _filtrosInforme(){
  const selects=[...document.querySelectorAll('select')]
@@ -4013,7 +3910,7 @@ setInterval(()=>{
  });
 },300);
 </script>
- <script>
+ <script type="text/plain" data-legacy-disabled="syntax-error">
 /* funcion compras que faltaba */
 async function _excelComprasDetallado(){
  const fechas=[...document.querySelectorAll('input[type="date"]')]
@@ -4199,96 +4096,8 @@ async function _excelComprasDetallado(){
  };
 }
 </script>
- <script>
-/* ===== PARCHE v6.31: elegir existente pone su precio real y bloquea ===== */
-const _elegirRecOrig31=elegirRec;
-elegirRec=function(id){
- _elegirRecOrig31(id);
- const p=productos.find(x=>x.id==id);
- const n=$('recNombre');if(!n||!p)return;
- const precioReal=+p.precio_venta||+p.precio||0;
- if(precioReal)$('recPrecio').value=precioReal.toFixed(2);
-if(p.costo>0)$('recCosto').value=(+p.costo).toFixed(2);
- n.disabled=true;$('recCat').disabled=true;$('recPrecio').disabled=true;
- document.querySelectorAll('div,small,p').forEach(el=>{
-  if(!el.querySelector('input')&&el.textContent.includes('Venta sugerida'))el.style.display='none';
- });
- let a=$('recExistenteAviso');
- if(!a){a=document.createElement('div');a.id='recExistenteAviso';n.parentNode.insertBefore(a,n.previousSibling);}
-a.innerHTML='✅ <b>Producto existente seleccionado.</b> Precio de venta actual: <b>'+bs(precioReal)+'</b>. No se crea uno nuevo.';a.innerHTML+='<br>'+JSON.stringify(p);
-};
-document.addEventListener('input',e=>{
- if(e.target.id=='recBuscar'){
-  window._recId=null;
-  ['recNombre','recCat','recPrecio'].forEach(i=>{const el=$(i);if(el)el.disabled=false;});
-  const a=$('recExistenteAviso');if(a)a.remove();
- }
-});
-document.addEventListener('submit',()=>{
- setTimeout(()=>{
-  ['recNombre','recCat','recPrecio'].forEach(i=>{const el=$(i);if(el)el.disabled=false;});
-  const a=$('recExistenteAviso');if(a)a.remove();
- },100);
-},true);
-</script>
- <script>
-/* ===== PARCHE v6.32: existente = total automatico, sin campo precio venta ===== */
-window._recModificando=false;
-function recUI32(){
- const precio=$('recPrecio');if(!precio)return;
- const labPrecio=precio.previousElementSibling;
- const existente=!!window._recId;
- precio.style.display=existente?'none':'';
- if(labPrecio&&labPrecio.tagName=='LABEL')labPrecio.style.display=existente?'none':'';
- const tot=$('recTotalPagado');
- if(tot){
-  const labTot=tot.previousElementSibling;
-  if(labTot&&labTot.tagName=='LABEL')labTot.textContent=existente?'Total a pagar (calculado solo) Bs':'Cuánto pagué en total por este producto Bs';
-  tot.readOnly=existente&&!window._recModificando;
-  let btn=$('recBtnModificar');
-  if(existente&&!btn){
-   btn=document.createElement('button');
-   btn.id='recBtnModificar';btn.type='button';
-   btn.onclick=()=>{
-    window._recModificando=!window._recModificando;
-    if(!window._recModificando&&+$('recCantidad').value>0&&+$('recTotalPagado').value>0)
-     $('recCosto').value=(+$('recTotalPagado').value/+$('recCantidad').value).toFixed(4);
-    recUI32();calcRec4();
-    if(window._recModificando)$('recTotalPagado').focus();
-   };
-   tot.after(btn);
-  }
-  if(btn){btn.style.display=existente?'':'none';btn.textContent=window._recModificando?'✅ Correcto, dejar ese total':'✏️ Modificar total';}
- }
-}
-calcRec4=function(){
- const cant=+$('recCantidad')?.value||0;
- const totEl=$('recTotalPagado');
- if(window._recId){
-  const costo=+$('recCosto')?.value||0;
-  if(totEl&&!window._recModificando&&cant>0&&costo>0)totEl.value=(cant*costo).toFixed(2);
-  if(window._recModificando&&totEl&&cant>0&&+totEl.value>0)$('recCosto').value=(+totEl.value/cant).toFixed(4);
-  const sug=$('recSugerencia');if(sug)sug.innerHTML=cant>0&&costo>0?'Total calculado: <b>'+cant+' × Bs '+costo.toFixed(2)+' = Bs '+(cant*costo).toFixed(2)+'</b>':'';
-  recUI32();return;
- }
- const tot=+$('recTotalPagado')?.value||0;
- if(tot>0&&cant>0)$('recCosto').value=(tot/cant).toFixed(4);
- const costo=+$('recCosto')?.value||0;
- if(!$('recSugerencia'))return;
- if(costo<=0){$('recSugerencia').innerHTML='';return;}
- const p18=costo*1.18,p20=costo*1.20;
- const sug=Math.round(p20*2)/2;
- $('recPrecio').value=sug;
- $('recSugerencia').innerHTML='Costo por unidad: <b>Bs '+costo.toFixed(2)+'</b><br>Venta sugerida 18%: Bs '+p18.toFixed(2)+' · 20%: Bs '+p20.toFixed(2)+'<br>Te puse <b>Bs '+sug.toFixed(2)+'</b>, lo puedes cambiar.';
- recUI32();
-};
-const _elegirRecOrig32=elegirRec;
-elegirRec=function(id){_elegirRecOrig32(id);window._recId=id;window._recModificando=false;const p=productos.find(x=>x.id==id);if(p&&p.costo>0)$('recCosto').value=(+p.costo).toFixed(2);recUI32();calcRec4();setTimeout(()=>{window._recId=id;window._recModificando=false;if(p&&p.costo>0)$('recCosto').value=(+p.costo).toFixed(2);recUI32();calcRec4();},150);};
-document.addEventListener('input',e=>{
- if(e.target.id=='recBuscar'){window._recModificando=false;setTimeout(recUI32,50);}
- if(e.target.id=='recCantidad'||e.target.id=='recCosto'||e.target.id=='recTotalPagado')calcRec4();
-});
-</script>
+ 
+ 
  <script>
 /* ===== PARCHE v6.33: ventas buscar/foco/mixto ===== */
 dibujarProductos=function(){
@@ -4505,7 +4314,7 @@ dibujarCarrito();
   if(otra){otra.value=0;otra.style.display='none';
    const lab=otra.previousElementSibling;
    if(lab&&lab.tagName=='LABEL')lab.style.display='none';}
-  if(window.recItems)recItems.forEach(i=>i.otra=0);
+  
   document.querySelectorAll('#recLista label').forEach(l=>{
    if(l.textContent.includes('otra tienda')){
     l.style.display='none';
@@ -4522,156 +4331,10 @@ dibujarCarrito();
  },500);
 })();
 </script>
- <script>
-/* ===== v7.4: 11 manual + FOTO/IA, 3 sin otra tienda, costo fijo, nombre editable ===== */
-(function(){
- const css=document.createElement('style');
- css.textContent='form label{display:block;margin-top:12px}form input,form select{width:100%}';
- document.head.appendChild(css);
- setInterval(()=>{
-  const otra=document.getElementById('recOtra');
-  if(otra){otra.value=0;otra.style.display='none';
-   const lab=otra.previousElementSibling;
-   if(lab&&lab.tagName=='LABEL')lab.style.display='none';}
-  if(window.recItems)recItems.forEach(i=>i.otra=0);
-  document.querySelectorAll('#recLista label').forEach(l=>{
-   if(l.textContent.includes('otra tienda')){
-    l.style.display='none';
-    if(l.nextElementSibling)l.nextElementSibling.style.display='none';}});
-  const tit=[...document.querySelectorAll('h3')].find(h=>h.textContent.includes('Factura con foto'));
-  if(tit&&!document.getElementById('btnFotoIA')){
-   const card=tit.closest('.card');card.style.display='none';card.id='cardFotoIA';
-   const b=document.createElement('button');
-   b.id='btnFotoIA';b.className='morado';b.textContent='📷 FOTO / IA';
-   b.onclick=()=>{card.style.display=card.style.display=='none'?'':'none';};
-   card.parentNode.insertBefore(b,card);
-  }
-  const rc=document.getElementById('recCosto');
-  if(rc){rc.readOnly=true;rc.style.opacity='.55';}
-  document.querySelectorAll('#recLista input').forEach((inp,i)=>{
-   if(i%3==1){inp.readOnly=true;inp.style.opacity='.55';}});
-  const n=document.getElementById('recNombre');
-  if(n){n.readOnly=false;n.disabled=false;}
- },500);
- const _confRecOrig=confirmarRecepcion;
- confirmarRecepcion=async function(...a){
-  for(const i of recItems){
-   if(i.producto_id&&i.nombre){
-    const dup=productos.find(x=>x.id!=i.producto_id&&x.nombre.toLowerCase()==i.nombre.toLowerCase());
-    if(dup)return aviso('⚠️ Nombre repetido','Ya existe otro producto llamado '+i.nombre);
-    await sb.from('productos').update({nombre:i.nombre}).eq('id',i.producto_id);
-    const p=productos.find(x=>x.id==i.producto_id);
-    if(p)p.nombre=i.nombre;
-   }
-  }
-  return _confRecOrig(...a);
- };
-})();
-</script>
- <script>
-/* v7.6: costo fijo donde sea que este + alerta venta<costo */
-setInterval(()=>{
- document.querySelectorAll('input').forEach(inp=>{
-  const antes=(inp.previousSibling&&inp.previousSibling.textContent)||'';
-  const lab=inp.previousElementSibling?inp.previousElementSibling.textContent:'';
-  if(antes.includes('Costo por unidad')||lab.includes('Costo por unidad')){
-   if(!inp.dataset.costoFijo&&+inp.value>0)inp.dataset.costoFijo=inp.value;
-   if(inp.dataset.costoFijo)inp.value=inp.dataset.costoFijo;
-   inp.readOnly=true;inp.style.opacity='.55';
-  }
-  if(antes.includes('(editable)')&&!inp.dataset.alerta){
-   inp.dataset.alerta=1;
-   inp.addEventListener('change',()=>{
-    const card=inp.closest('.card')||document;
-    const costoInp=[...card.querySelectorAll('input')].find(x=>x.dataset.costoFijo);
-    const costo=costoInp?+costoInp.dataset.costoFijo:0;
-    if(costo&&+inp.value>0&&+inp.value<costo)
-     aviso('⚠️ PRECIO MENOR QUE EL COSTO','Vas a vender a Bs '+inp.value+' algo que te costó Bs '+costo+'. Pierdes plata en cada unidad.');
-   });
-  }
- });
-},300);
-</script>
- <script>
-/* v7.8: efectivo y QR escribibles, lo que falta es deuda */
-setInterval(()=>{
- document.querySelectorAll('input').forEach(inp=>{
-  const antes=(inp.previousSibling&&inp.previousSibling.textContent)||'';
-  if(antes.includes('Efectivo Bs')||antes.includes('QR Bs')){
-   inp.readOnly=false;inp.disabled=false;inp.style.opacity='1';
-  }
- });
- const warn=[...document.querySelectorAll('*')].find(e=>e.children.length==0&&e.textContent.includes('Suma Bs'));
- if(warn){
-  const ins=[...document.querySelectorAll('input')];
-  const ef=ins.find(x=>((x.previousSibling||{}).textContent||'').includes('Efectivo Bs'));
-  const qr=ins.find(x=>((x.previousSibling||{}).textContent||'').includes('QR Bs'));
-  const total=(recItems||[]).reduce((a,i)=>a+i.cantidad*i.costo,0);
-  const deuda=total-(+ef.value||0)-(+qr.value||0);
-  warn.textContent=deuda>0.009?'Queda debiendo: Bs '+deuda.toFixed(2)
-   :deuda<-0.009?'⚠️ Pagas de más: Bs '+(-deuda).toFixed(2):'✓ Pagado completo';
-  warn.style.color=deuda<-0.009?'#ff5252':'#ffb300';
- }
-},300);
-revisarRecepcion=function(){
- const proveedor=$('proveedor').value.trim();
- if(!proveedor)return aviso('⚠️ Falta proveedor','Pon de quién es la mercadería.');
- const ins=[...document.querySelectorAll('input')];
- const efInp=ins.find(x=>((x.previousSibling||{}).textContent||'').includes('Efectivo Bs'));
- const qrInp=ins.find(x=>((x.previousSibling||{}).textContent||'').includes('QR Bs'));
- const efectivo=efInp?+efInp.value||0:0, qr=qrInp?+qrInp.value||0:0;
- const total=recItems.reduce((a,i)=>a+i.cantidad*i.costo,0);
- if(efectivo+qr>total+0.009)
-  return aviso('⚠️ Pagas de más','Total Bs '+total.toFixed(2)+' y estás pagando Bs '+(efectivo+qr).toFixed(2));
- $('modal').innerHTML=`<div class="modal"><div><h2>Revisa la recepción</h2>
- <p>Proveedor: <b>${esc(proveedor)}</b> · Tienda ${tienda()}</p>
- ${recItems.map(i=>`<div class="item"><span>${esc(i.nombre)} x ${i.cantidad}</span><b>${bs(i.cantidad*i.costo)}</b></div>`).join('')}
- <div class="total">Total: ${bs(total)}</div>
- <p>Efectivo ${bs(efectivo)} · QR ${bs(qr)} · <b>Debiendo ${bs(Math.max(0,total-efectivo-qr))}</b></p>
- <button class="verde" id="recOk">✓ CONFIRMAR RECEPCIÓN</button>
- <button class="gris" onclick="cerrarModal()">← VOLVER A EDITAR</button></div></div>`;
- $('recOk').onclick=()=>{$('recOk').disabled=true;cerrarModal();confirmarRecepcion(proveedor,efectivo,qr);};
-};
-</script>
- <script>
-/* v7.9: codigo de barras en Recepcion */
-setInterval(()=>{
- const buscar=$('recBuscar');
- if(!buscar||$('recCodigo'))return;
- const d=document.createElement('div');
- d.innerHTML='<label>Código de barras (escanea o escribe y Enter)</label>'
-  +'<input id="recCodigo" placeholder="Código de barras" style="width:100%">';
- buscar.parentNode.insertBefore(d,buscar.previousElementSibling||buscar);
- $('recCodigo').addEventListener('keydown',e=>{
-  if(e.key!='Enter')return;
-  e.preventDefault();
-  const cod=$('recCodigo').value.trim();if(!cod)return;
-  const p=productos.find(x=>x.codigo==cod);
-  if(p){elegirRec(p.id);$('recCantidad').focus();}
-  else{window._recId=null;$('recNombre').value='';$('recNombre').focus();
-   aviso('Código nuevo','Ese código no existe. Escribe el nombre y se guarda con este código.');}
- });
-},500);
-const _agrRecOrig=agregarRecepcion;
-agregarRecepcion=function(e){
- _agrRecOrig(e);
- const cod=$('recCodigo')?$('recCodigo').value.trim():'';
- if(cod&&recItems.length)recItems[recItems.length-1].codigo=cod;
- if($('recCodigo'))$('recCodigo').value='';
-};
-const _confRec2=confirmarRecepcion;
-confirmarRecepcion=async function(...a){
- const copia=recItems.map(i=>({...i}));
- const r=await _confRec2(...a);
- for(const i of copia){
-  if(!i.codigo)continue;
-  const p=i.producto_id?productos.find(x=>x.id==i.producto_id)
-   :productos.find(x=>x.nombre.toLowerCase()==i.nombre.toLowerCase());
-  if(p){await sb.from('productos').update({codigo:i.codigo}).eq('id',p.id);p.codigo=i.codigo;}
- }
- return r;
-};
-</script>
+ 
+ 
+ 
+ 
  <script>
 /* v8.0: panel de usuarios (solo dueno) */
 const PERMISOS=['vender','recepcionar','fiados','envases','transferencias','caja','informes','productos','precios','anular','respaldo'];
@@ -5398,48 +5061,5 @@ setInterval(()=>{
   });
 },500);
 </script>
- <script>
-localStorage.removeItem('recItemsTmp');localStorage.removeItem('recProveedor');recItems=[];
-elegirRec=function(id){const p=productos.find(x=>x.id==id);if(!p)return;window._recId=id;window._recModificando=false;$('recNombre').disabled=false;$('recCat').disabled=false;$('recPrecio').disabled=false;$('recNombre').value=p.nombre;$('recCat').value=p.categoria||'VARIOS';$('recCosto').value=(+p.costo).toFixed(2);$('recPrecio').value=(+(p.precio_venta||p.precio)).toFixed(2);$('recCantidad').value='';$('recOtra').value=0;const t=$('recTotalPagado');if(t)t.value='';$('recResultados').innerHTML='';$('recBuscar').value='';const a=$('recExistenteAviso');if(a)a.remove();if(typeof recUI32=='function')recUI32();$('recCantidad').focus();};
-calcRec4=function(){const cant=+$('recCantidad')?.value||0;const t=$('recTotalPagado');if(window._recId&&!window._recModificando){const costo=+$('recCosto').value||0;if(t)t.value=cant>0&&costo>0?(cant*costo).toFixed(2):'';}else if(t&&+t.value>0&&cant>0){$('recCosto').value=(+t.value/cant).toFixed(4);}const sug=$('recSugerencia');if(sug)sug.innerHTML='';if(typeof recUI32=='function')recUI32();};
-agregarRecepcion=function(e){e.preventDefault();const nombre=$('recNombre').value.trim();if(!nombre)return aviso('⚠️ Falta nombre','Pon el nombre del producto.');const cant=+$('recCantidad').value;if(!(cant>0))return aviso('⚠️ Falta cantidad','Pon la cantidad.');recItems.push({producto_id:window._recId,nombre,categoria:$('recCat').value,cantidad:cant,otra:+$('recOtra').value||0,costo:+$('recCosto').value,precio_venta:+$('recPrecio').value,codigo:$('recCodigo')?$('recCodigo').value.trim():''});window._recId=null;window._recModificando=false;['recNombre','recBuscar','recCantidad','recCosto','recPrecio','recTotalPagado','recCodigo'].forEach(i=>{const el=$(i);if(el)el.value='';});$('recOtra').value=0;const a=$('recExistenteAviso');if(a)a.remove();if(typeof recUI32=='function')recUI32();dibujarRec();$('recBuscar').focus();};</script>
-<script>
-(function () {
-  // Evita que el costo o monto total anterior se quede pegado al cambiar de producto
-  const camposReset = [
-    'input[placeholder*="Ej: 96.80"]',
-    'input[name*="total"]',
-    'input[id*="total"]'
-  ];
-
-  function limpiarCamposCompra() {
-    document.querySelectorAll('input').forEach((inp) => {
-      const texto = ((inp.placeholder || '') + ' ' + (inp.name || '') + ' ' + (inp.id || '')).toLowerCase();
-      if (texto.includes('96.80') || texto.includes('pagué') || texto.includes('costo')) {
-        if (!inp.closest('[data-item-row]')) {
-          inp.value = '';
-          inp.dispatchEvent(new Event('input', { bubbles: true }));
-        }
-      }
-    });
-  }
-
-  document.addEventListener('change', (e) => {
-    const target = e.target;
-    if (!target) return;
-    const info = ((target.placeholder || '') + ' ' + (target.name || '') + ' ' + (target.id || '')).toLowerCase();
-    if (
-      target.tagName === 'SELECT' ||
-      info.includes('buscar') ||
-      info.includes('código') ||
-      info.includes('codigo') ||
-      info.includes('nombre')
-    ) {
-      limpiarCamposCompra();
-    }
-  }, true);
-})();
-</script>
-</body>
+ </body>
 </html>
- 
