@@ -2655,7 +2655,7 @@ agregarRecepcion=function(e){
 function calcRec4(){
  const cant=+$('recCantidad')?.value||0;
  const tot=+$('recTotalPagado')?.value||0;
- if(tot>0&&cant>0)$('recCosto').value=(tot/cant).toFixed(4);
+if(window._recModificando&&tot>0&&cant>0)$('recCosto').value=(tot/cant).toFixed(4);
  const costo=+$('recCosto')?.value||0;
  if(!$('recSugerencia'))return;
  if(costo<=0){$('recSugerencia').innerHTML='';return;}
